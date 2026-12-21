@@ -1,20 +1,32 @@
 /* 符文戰場練習 — offline cache (GitHub Pages project site).
    Lives at the site root, so its scope covers the whole game under
-   the /riftbound-practice/ subpath. Precaches the shell; card art
-   (atlases) is cached at runtime as it is viewed. */
-const CACHE = "riftbound-practice-v1.2-beta";
+   the /riftbound-practice/ subpath. Assets live in the repo as base64
+   text files (assets-src/*.b64); the page loader decodes them to Blob
+   URLs. This worker precaches the shell + .b64 payloads, serves .b64
+   cache-first at runtime, and also answers any direct assets/* request
+   (e.g. browser-fetched icons) by decoding the matching .b64. */
+const CACHE = "riftbound-practice-v1.2-beta-b64";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./assets/hero.webp",
-  "./assets/three.min.js",
-  "./assets/peerjs.min.js",
-  "./assets/icon-192.png",
-  "./assets/icon-512.png",
-  "./assets/icon-maskable-512.png",
-  "./assets/apple-touch-icon.png"
+  "./assets-src/hero.webp.b64",
+  "./assets-src/three.min.js.b64",
+  "./assets-src/peerjs.min.js.b64",
+  "./assets-src/icon-192.png.b64",
+  "./assets-src/icon-512.png.b64",
+  "./assets-src/icon-maskable-512.png.b64",
+  "./assets-src/apple-touch-icon.png.b64"
 ];
+const MIME = {
+  webp: "image/webp",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  js: "text/javascript"
+};
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -33,11 +45,42 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+async function assetResponse(name) {
+  const b64Url = new URL("./assets-src/" + name + ".b64", self.location.href).href;
+  let res = await caches.match(b64Url);
+  if (!res) {
+    res = await fetch(b64Url);
+    if (!res.ok) return res;
+    const cache = await caches.open(CACHE);
+    cache.put(b64Url, res.clone());
+  }
+  const text = await res.text();
+  const bin = atob(text.replace(/\s+/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const ext = name.split(".").pop().toLowerCase();
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": "public, max-age=31536000, immutable"
+    }
+  });
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // fonts / PeerJS signalling: straight to network
+
+  // Direct assets/* request (icons fetched by the browser, any missed
+  // reference): decode the matching assets-src/*.b64. Note /assets-src/
+  // does not match this pattern.
+  const assetMatch = url.pathname.match(/\/assets\/([^/]+)$/);
+  if (assetMatch) {
+    e.respondWith(assetResponse(assetMatch[1]).catch(() => fetch(req)));
+    return;
+  }
 
   if (req.mode === "navigate") {
     // Fresh page when online, cached shell when offline.
@@ -53,7 +96,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Static assets + card art: cache-first, fill cache in background.
+  // Static assets + card art (.b64 payloads): cache-first, fill in background.
   e.respondWith(
     caches.match(req).then((hit) => {
       const fill = fetch(req)
