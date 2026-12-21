@@ -5,7 +5,7 @@
    URLs. This worker precaches the shell + .b64 payloads, serves .b64
    cache-first at runtime, and also answers any direct assets/* request
    (e.g. browser-fetched icons) by decoding the matching .b64. */
-const CACHE = "riftbound-practice-v1.2-beta-b64";
+const CACHE = "riftbound-practice-v1.3-beta-b64";
 const SHELL = [
   "./",
   "./index.html",
@@ -16,7 +16,8 @@ const SHELL = [
   "./assets-src/icon-192.png.b64",
   "./assets-src/icon-512.png.b64",
   "./assets-src/icon-maskable-512.png.b64",
-  "./assets-src/apple-touch-icon.png.b64"
+  "./assets-src/apple-touch-icon.png.b64",
+  "./assets-src/favicon-64.png.b64"
 ];
 const MIME = {
   webp: "image/webp",
