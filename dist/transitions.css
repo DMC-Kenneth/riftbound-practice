@@ -1,0 +1,46 @@
+/* App-like page transitions (v1.8 candidate). JS/CSS only. */
+:root{--tx:280ms;--tx-fast:200ms;--tx-ease:cubic-bezier(.32,.72,.24,1)}
+body[data-motion="slow"]{--tx:460ms;--tx-fast:340ms}
+body[data-motion="instant"]{--tx:0ms;--tx-fast:0ms}
+@media (prefers-reduced-motion:reduce){:root{--tx:0ms;--tx-fast:0ms}}
+
+/* 1) Tab switch: fade + rise, staggered children */
+.page.tx-tab{animation:txTab var(--tx) var(--tx-ease) both}
+.page.tx-tab>*{animation:txRise var(--tx) var(--tx-ease) both}
+.page.tx-tab>*:nth-child(2){animation-delay:calc(var(--tx)*.12)}
+.page.tx-tab>*:nth-child(3){animation-delay:calc(var(--tx)*.24)}
+.page.tx-tab>*:nth-child(4){animation-delay:calc(var(--tx)*.36)}
+.page.tx-tab>*:nth-child(n+5){animation-delay:calc(var(--tx)*.48)}
+.page.tx-tab .grid>.deck,.page.tx-tab .stack>*{animation:txRise var(--tx) var(--tx-ease) both}
+.page.tx-tab .grid>.deck:nth-child(2),.page.tx-tab .stack>*:nth-child(2){animation-delay:calc(var(--tx)*.18)}
+.page.tx-tab .grid>.deck:nth-child(3),.page.tx-tab .stack>*:nth-child(3){animation-delay:calc(var(--tx)*.3)}
+.page.tx-tab .grid>.deck:nth-child(4),.page.tx-tab .stack>*:nth-child(4){animation-delay:calc(var(--tx)*.42)}
+.page.tx-tab .grid>.deck:nth-child(n+5),.page.tx-tab .stack>*:nth-child(n+5){animation-delay:calc(var(--tx)*.54)}
+@keyframes txTab{from{opacity:0}to{opacity:1}}
+@keyframes txRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* 2) Sub-page push / pop (iOS direction) */
+.page.tx-push{animation:txPush var(--tx) var(--tx-ease) both;box-shadow:-18px 0 36px #000a}
+.page.tx-pop{animation:txPop var(--tx) var(--tx-ease) both}
+@keyframes txPush{from{opacity:.4;transform:translateX(56px)}to{opacity:1;transform:none}}
+@keyframes txPop{from{opacity:.4;transform:translateX(-36px)}to{opacity:1;transform:none}}
+
+/* 3) Sheets / modals: backdrop dim + rise from bottom; dismiss sinks */
+#modal.tx-in{animation:txDim var(--tx-fast) ease-out both}
+#modal.tx-in .sheet{animation:txSheetIn var(--tx) var(--tx-ease) both}
+#modal.tx-out{pointer-events:none;animation:txUndim var(--tx-fast) ease-in both}
+#modal.tx-out .sheet{animation:txSheetOut var(--tx-fast) ease-in both}
+@keyframes txDim{from{background:transparent;backdrop-filter:blur(0)}}
+@keyframes txUndim{to{background:transparent;backdrop-filter:blur(0)}}
+@keyframes txSheetIn{from{opacity:0;transform:translateY(46px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes txSheetOut{to{opacity:0;transform:translateY(38px) scale(.99)}}
+/* Card inspect: art scales up inside sheet */
+#modal.tx-in .readcard .detail{animation:txCardZoom var(--tx) var(--tx-ease) both}
+@keyframes txCardZoom{from{opacity:.3;transform:scale(.86)}to{opacity:1;transform:none}}
+
+/* 4) Battle entry: fade + camera-push scale (transform only; canvas size untouched) */
+#battle.tx-battle-in{animation:txBattle calc(var(--tx)*1.4) var(--tx-ease) both;transform-origin:50% 46%}
+@keyframes txBattle{from{opacity:0;transform:scale(.965)}to{opacity:1;transform:none}}
+
+/* 5) Shared-element deck art clone */
+.tx-fly{position:fixed;z-index:130;pointer-events:none;border-radius:8px;object-fit:cover;box-shadow:0 14px 34px #000c;will-change:transform,opacity}
