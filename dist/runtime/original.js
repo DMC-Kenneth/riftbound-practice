@@ -1539,6 +1539,32 @@ function renderOnline(){
  ${friendsHtml()}`}
 
 let G=null,uidSeq=1,modalResolve=null,targetMode=null,selectedUnits=new Set(),busy=false;
+/* 取消目標＝取消成個行動：打出法術／啟動異能之前影低成個 G，
+   揀目標嗰陣撳取消就完整還原（牌返手、符文/資源/費用全退、唔入棄牌區）。
+   對手已經反應過（nested action）就鎖定，唔可以反悔，必須揀目標。 */
+let actionCancelStack=[];
+function beginCancelable(pi,label){
+ const parent=actionCancelStack[actionCancelStack.length-1];
+ if(parent)parent.locked=true;
+ const ctx={pi,label,snap:structuredClone(G),uidSeq,locked:false};
+ actionCancelStack.push(ctx);return ctx}
+function endCancelable(ctx){
+ const i=actionCancelStack.indexOf(ctx);if(i>=0)actionCancelStack.splice(i,1)}
+function cancelableCtx(pi){
+ const ctx=actionCancelStack[actionCancelStack.length-1];
+ return ctx&&ctx.pi===pi&&!ctx.locked?ctx:null}
+function throwCancelCast(pi){
+ const ctx=cancelableCtx(pi);if(ctx)throw{cancelCast:true,ctx}}
+async function runCancelable(pi,label,fn){
+ const ctx=beginCancelable(pi,label);
+ try{return await fn()}
+ catch(e){
+  if(e&&e.cancelCast&&e.ctx===ctx){
+   G=ctx.snap;uidSeq=ctx.uidSeq;targetMode=null;
+   log(`取消「${label}」：卡牌同費用已完整退還，唔入棄牌區。`);
+   render();return false}
+  throw e}
+ finally{endCancelable(ctx)}}
 let builder=null,builderZone="main",libFilter={q:"",domain:"",type:"",set:"",rarity:""};
 let logOpen=false,toastTimer=null,libDeckQ="",lastLogHtml=null;
 function showToast(msg){const t=document.querySelector("#toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2400)}
@@ -3828,8 +3854,15 @@ async function chooseUnit(pi,filter,title,opts){opts=opts||{};
  let chosen=null;
  if(P(pi).isAI)chosen=list.find(u=>u.uid===opts.preferred)||[...list].sort((a,b)=>might(b)-might(a))[0];
   else{targetMode=new Set(list.map(u=>u.uid));render();
-const uid=await askP(pi,`<h3>${title}</h3><p class="mut">金光係合法目標，撳一張卡選擇</p><div class="pickgrid">${list.map(u=>`<button class="pickcard targetcard" onclick="answer(${u.uid})">${u.token&&TOKEN_INFO[u.token]?`<img src="${tokenImg(u.token)}" alt="${esc(unitName(u))}衍生物卡圖">`:`<img src="${cardImg(CARDS[u.cardId])}" alt="${esc(unitName(u))}">`}<span class="plabel">${esc(unitName(u))}<br>${u.owner===pi?"我方":"敵方"}・戰力${might(u)}${u.damage?"・傷"+u.damage:""}<br>${u.loc==="base"?"基地":BFS[G.bfs[u.loc].id].zh}${u.owner!==pi&&deflectAmt(u)?"・偏折"+deflectAmt(u):""}</span></button>`).join("")}</div><div class="acts"><button onclick="answer(null)">${opts.finishLabel||"取消"}</button></div>`);
+const optionalPick=!!opts.optional||!!opts.finishLabel||/取消唔/.test(title);
+  const canCancel=!optionalPick&&!!cancelableCtx(pi);
+  const inAction=actionCancelStack.length&&actionCancelStack[actionCancelStack.length-1].pi===pi;
+  const cancelBtn=opts.finishLabel?`<button onclick="answer(null)">${opts.finishLabel}</button>`
+   :canCancel?`<button onclick="answer(null)">取消（退還卡牌同費用）</button>`
+   :optionalPick||!inAction?`<button onclick="answer(null)">取消</button>`:"";
+const uid=await askP(pi,`<h3>${title}</h3><p class="mut">金光係合法目標，撳一張卡選擇${canCancel?"；取消會退還卡牌同費用":""}</p><div class="pickgrid">${list.map(u=>`<button class="pickcard targetcard" onclick="answer(${u.uid})">${u.token&&TOKEN_INFO[u.token]?`<img src="${tokenImg(u.token)}" alt="${esc(unitName(u))}衍生物卡圖">`:`<img src="${cardImg(CARDS[u.cardId])}" alt="${esc(unitName(u))}">`}<span class="plabel">${esc(unitName(u))}<br>${u.owner===pi?"我方":"敵方"}・戰力${might(u)}${u.damage?"・傷"+u.damage:""}<br>${u.loc==="base"?"基地":BFS[G.bfs[u.loc].id].zh}${u.owner!==pi&&deflectAmt(u)?"・偏折"+deflectAmt(u):""}</span></button>`).join("")}</div><div class="acts">${cancelBtn}</div>`);
   targetMode=null;render();
+  if((uid===null||uid===undefined)&&canCancel)throwCancelCast(pi);
 chosen=uid&&list.some(u=>u.uid===uid)?unitByUid(uid):null}
  if(!chosen)return null;
  /* 偏折：敵方選擇須付符能 */
@@ -3976,7 +4009,16 @@ async function execOp(pi,op,self,opts){const p=P(pi);const[kind,a,b]=op.split(":
  else if(kind==="readyFriendly"){const t=await pick(u=>u.owner===pi&&!u.ready,"讓友方單位活躍");if(t)await readyUnit(pi,t,true)}
  else if(kind==="readySelf"&&self)self.ready=true;
  else if(kind==="readyAll"){for(const t of p.units)await readyUnit(pi,t,true)}
- else if(kind==="moveEnemyBase"||kind==="moveAnyBase"){const t=await pick(u=>(kind==="moveEnemyBase"?u.owner!==pi:true)&&typeof u.loc==="number","移動單位回基地");if(t){t.loc="base";updateControl()}}
+ else if(kind==="moveEnemyBase"||kind==="moveAnyBase"){
+  /* 傾城：移動一名敵方單位（基地或戰場都得）去自選合法目的地，
+     唔係淨係戰場召回基地。moveAnyBase 同理（任何單位）。 */
+  const t=await pick(u=>kind==="moveEnemyBase"?u.owner!==pi:true,
+   kind==="moveEnemyBase"?"傾城：移動一名敵方單位":"移動一名單位",{spell:true});
+  if(t){const dests=["base",...bfIdxs()].filter(d=>d!==t.loc);
+   let dest=P(pi).isAI?(t.loc==="base"?dests.find(d=>typeof d==="number"):"base")
+    :await askP(pi,`<h3>${kind==="moveEnemyBase"?"傾城":"移動單位"}</h3><p>將「${unitName(t)}」移動到邊？</p><div class="acts">${dests.map(d=>`<button onclick="answer('${d}')">${d==="base"?(t.owner===pi?"基地":"其基地"):BFS[G.bfs[d].id].zh}</button>`).join("")}${cancelableCtx(pi)?'<button onclick="answer(null)">取消（退還卡牌同費用）</button>':""}</div>`);
+   if(dest===null||dest===undefined)throwCancelCast(pi);
+   else await moveUnitTo(pi,t,dest==="base"?"base":Number(dest))}}
  else if(kind==="channel")channel(p,+a,true);
  else if(kind==="gold"){addGold(pi,+a)}
  else if(kind==="token")spawnToken(pi,a,self?self.loc:"base",a==="sprite");
@@ -6067,7 +6109,12 @@ if(!cards.includes(choice))return false;
 const before=p.playedThisTurn;
 const ok=await playCardFromHand(pi,choice,{showdownBF:bf});
 return !!ok||p.playedThisTurn>before}
-async function playHidden(pi,bf,cardId){const p=P(pi);
+async function playHidden(pi,bf,cardId){
+ const card0=CARDS[cardId||hiddenIds(P(pi),bf)[0]];
+ if(card0&&card0.type==="spell"&&!P(pi).isAI&&!cancelableCtx(pi))
+  return runCancelable(pi,card0.zh,()=>playHiddenInner(pi,bf,cardId));
+ return playHiddenInner(pi,bf,cardId)}
+async function playHiddenInner(pi,bf,cardId){const p=P(pi);
  const ids=hiddenIds(p,bf);const id=cardId||ids[0];if(!id||!ids.includes(id)||!scopedHiddenOk(pi,id,bf))return;
  if(bfUnits(bf,opp(pi)).some(u=>u.cardId==="ogn018")){log("諾克薩斯破壞者：對手暗藏牌不能在此翻開。");return}
  const rest=ids.filter(x=>x!==id);
@@ -6345,7 +6392,12 @@ function legalPlayLocs(pi,card){return playLocOptions(pi,card).filter(o=>o.ok).m
 async function playCardFromHand(pi,cardId,opts){
  const p=P(pi),card=CARDS[cardId];if(!card||G.over||!p.hand.includes(cardId))return false;
  const purpose=p._payPurpose;p._payPurpose=card.type;
- try{return await playCardFromHandCore(pi,cardId,opts)}finally{p._payPurpose=purpose}
+ try{
+  /* 法術：影低未付費狀態，揀目標取消可完整退還（AI 唔取消，唔使影） */
+  if(card.type==="spell"&&!p.isAI)
+   return await runCancelable(pi,card.zh,()=>playCardFromHandCore(pi,cardId,opts));
+  return await playCardFromHandCore(pi,cardId,opts)}
+ finally{p._payPurpose=purpose}
 }
 async function playCardFromHandCore(pi,cardId,opts){opts=opts||{};const p=P(pi),card=CARDS[cardId];
  if(cardId==="unl155"&&!allUnits().some(u=>heroicTargetOk(pi,u))){log("英勇衝鋒：需要同一位置有合法友方及敵方單位。");return false}
@@ -7189,7 +7241,7 @@ window.toggleUnit=function(uid){const u=unitByUid(uid);if(!u||u.owner!==0)return
  render()};
 window.unitAbility=async function(uid,pi){if(onlineGuest()){onlineSend({t:"intent",act:"unitAbility",uid});return}
  pi=pi||0;if(busy||G.turn!==pi)return;const u=unitByUid(uid),p=P(pi);if(!u||u.owner!==pi)return;
- busy=true;try{
+ busy=true;try{await runCancelable(pi,unitName(u)+"異能",async()=>{
   if(u.cardId==="ogn111"&&u.ready){await heimerAbility(pi,u)}
   else if(FULL_ACT[u.cardId]&&FULL_ACT[u.cardId].unit){
    const act=FULL_ACT[u.cardId];
@@ -7206,7 +7258,7 @@ window.unitAbility=async function(uid,pi){if(onlineGuest()){onlineSend({t:"inten
   else if(hasFx(u,"udyr")&&u.buffs>0){await spendBuff(u);
    const t=await chooseUnit(pi,x=>x.owner!==pi&&typeof x.loc==="number","烏迪爾：對戰場敵方造成2傷");
    if(t)await dealDamage(t,2,pi,true)}
- }finally{busy=false;render()}};
+ })}finally{busy=false;render()}};
 async function heimerAbility(pi,u){const p=P(pi);
  const options=[];
  p.gear.forEach(g=>{if(FULL_ACT[g.cardId]&&!FULL_ACT[g.cardId].unit)
@@ -7221,12 +7273,12 @@ async function heimerAbility(pi,u){const p=P(pi);
  if(idx===null||idx===undefined)return;
  u.ready=false;await options[Number(idx)].run()}
 window.useLegend=async function(pi){if(onlineGuest()){onlineSend({t:"intent",act:"useLegend"});return}
- pi=pi||0;if(busy||G.turn!==pi||G.phase!=="main")return;busy=true;try{await legendAbility(pi)}finally{busy=false;render()}};
+ pi=pi||0;if(busy||G.turn!==pi||G.phase!=="main")return;busy=true;try{await runCancelable(pi,"傳奇異能",()=>legendAbility(pi))}finally{busy=false;render()}};
 window.equip=async function(gi,pi){if(onlineGuest()){onlineSend({t:"intent",act:"equip",gi});return}
  pi=pi||0;if(busy||G.turn!==pi||G.phase!=="main")return;busy=true;try{await equipGear(pi,P(pi).gear[gi],false)}finally{busy=false;render()}};
 window.gearAbility=async function(gi,pi){if(onlineGuest()){onlineSend({t:"intent",act:"gearAbility",gi});return}
  pi=pi||0;if(busy||G.turn!==pi||G.phase!=="main")return;const p=P(pi),g=p.gear[gi];
- if(!g)return;busy=true;try{await useGearAbility(pi,g)}finally{busy=false;render()}};
+ if(!g)return;busy=true;try{await runCancelable(pi,CARDS[g.cardId].zh+"異能",()=>useGearAbility(pi,g))}finally{busy=false;render()}};
 async function useGearAbility(pi,g){const p=P(pi),card=CARDS[g.cardId];
  const seals={ogn040:"Fury",ogn081:"Calm",ogn120:"Mind",ogn163:"Body",ogn204:"Chaos",ogn245:"Order"};
  if(seals[g.cardId]){if(!g.ready)return false;g.ready=false;

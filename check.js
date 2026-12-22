@@ -67,6 +67,7 @@ console.log('Rune glyph provenance, preparation syntax and expansion backgrounds
 require('./scripts/check-rules.cjs')
 new vm.Script(fs.readFileSync('dist/art-recovery.js','utf8'))
 require('./scripts/check-targets.cjs')
+require('./scripts/check-charm-cancel.cjs')
 new vm.Script(fs.readFileSync('dist/mulligan.js','utf8'))
 const app=fs.readFileSync('dist/app.js','utf8')
 const extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+1))

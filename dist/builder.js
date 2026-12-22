@@ -83,7 +83,7 @@ function openBuilder(i){
  editId=i!==undefined&&DECKS[i].custom?DECKS[i].id:null
  draft=i===undefined?{name:tr('我的新牌組','My new deck'),legend:'jinx',champion:'jinxDemo',cards:{jinxDemo:1},side:{},bfs:['zaun','targon','void'],runes:{Fury:6,Chaos:6},note:'',src:null}:record(i)
  if(!editId){delete draft.id;delete draft.custom;if(i!==undefined)draft.name+=tr('（自組）',' (custom)')}
- buildZone='main';buildScope='pool';buildType='';buildQuery='';setupOpen=i===undefined;go('builder')
+ buildZone='main';buildScope='pool';buildType='';buildQuery='';setupOpen=false;go('builder')
 }
 function preserveBuilder(){
  let s=$('.builder-scroll'),y=s?.scrollTop||0
