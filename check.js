@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),zlib=require('node:zlib'),assert=require('node:assert')
 const s=fs.readFileSync('dist/db.js','utf8')
-vm.runInNewContext(s+`
+vm.runInNewContext(s+'\n'+fs.readFileSync('dist/catalog.js','utf8')+`
 for(let d of DECKS){
  assert.equal(Object.values(d.list).reduce((a,b)=>a+b),40)
  for(let k of [...Object.keys(d.list),...d.fields,d.hero])assert(DB[k]&&fs.existsSync("dist/art/"+k+".webp"),k)
@@ -26,7 +26,7 @@ assert.equal(Object.keys(CARDS).length,658)
 assert.equal(Object.keys(LEGENDS).length,40)
 for(const k of Object.keys(DB))assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(let i=0;i<presetCount;i++)assert.equal(validateDeck(record(i)).length,0)
-openBuilder(0)
+openBuilder(1) // Viktor: custom copy flow (Jinx copy correctly loses banned precon exception)
 draft.name='Check custom'
 assert.equal(sum(draft.cards),40)
 buildZone='side'
@@ -68,14 +68,15 @@ require('./scripts/check-rules.cjs')
 new vm.Script(fs.readFileSync('dist/art-recovery.js','utf8'))
 require('./scripts/check-targets.cjs')
 require('./scripts/check-charm-cancel.cjs')
+require('./scripts/check-official-precons.cjs')
 new vm.Script(fs.readFileSync('dist/mulligan.js','utf8'))
 const app=fs.readFileSync('dist/app.js','utf8')
 const extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+1))
 vm.runInNewContext(s+'\n'+catalog+'\n'+builder+'\n'+extract('const options=','const decklist=')+'\n'+extract('function setLevel(','function swap(')+`
 let level=3,me=0,foe=1;const render=()=>{};
-assert.deepEqual(JSON.parse(JSON.stringify(DECKS.slice(0,presetCount).map(d=>d.level))),[2,2,2,2,2,1,1,1,1,3,3])
+assert.deepEqual(JSON.parse(JSON.stringify(DECKS.slice(0,presetCount).map(d=>d.level))),[1,1,1,2,2,1,1,1,1,3,3])
 for(let i=0;i<3;i++){
- setLevel(i);const ids=options();assert.equal(ids.length,[4,9,11][i]);
+ setLevel(i);const ids=options();assert.equal(ids.length,[7,9,11][i]);
  assert(ids.includes(me)&&ids.includes(foe)&&me!==foe)
  for(const j of ids){
   let d=record(j);assert(deckInEnv(d,ENV_ORDER[i]));assert.equal(validateDeck(d).length,0)
@@ -83,5 +84,5 @@ for(let i=0;i<3;i++){
   assert(inEnvCard(CARDS[d.champion],ENV_ORDER[i]));assert(d.bfs.every(id=>inEnvBF(BFS[id],ENV_ORDER[i])))
  }
 }
-console.log('PASS preset deck classification: 4 / 9 / 11 cumulative legal presets, both selected decks legal in every format')
+console.log('PASS preset deck classification: 7 / 9 / 11 cumulative legal presets, both selected decks legal in every format')
 `,{...context,localStorage:{getItem:()=>null,setItem:()=>{}}})

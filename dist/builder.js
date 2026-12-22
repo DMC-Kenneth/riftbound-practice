@@ -9,7 +9,7 @@ const deckTitle=i=>DECKS[i].custom?DECKS[i].name:nameOf(i)
 function record(i){
  const d=DECKS[i]
  return d.custom?clone(myDecks.find(x=>x.id===d.id)):
- {name:d.name,legend:d.id,champion:d.hero,cards:clone(d.list),side:clone(d.side||{}),bfs:[...d.fields],runes:Object.fromEntries(d.domains.map(k=>[k,6])),note:'',src:null}
+ {name:d.name,legend:d.id,champion:d.hero,cards:clone(d.list),side:clone(d.side||{}),bfs:[...d.fields],runes:Object.fromEntries(d.domains.map(k=>[k,6])),note:d.official?'官方 Champion Deck 原裝預組（無副牌）；含禁卡時跟官方預組例外，原裝使用先有效，改牌即跟返禁卡表。':'',official:!!d.official,src:null}
 }
 // Derive preset labels from all actual cards, champion, legend and battlefields.
 for(let i=0;i<presetCount;i++)DECKS[i].level=ENV_ORDER.indexOf(deckMinEnv(record(i)))+1
@@ -82,7 +82,7 @@ function deckLibrary(){
 function openBuilder(i){
  editId=i!==undefined&&DECKS[i].custom?DECKS[i].id:null
  draft=i===undefined?{name:tr('我的新牌組','My new deck'),legend:'jinx',champion:'jinxDemo',cards:{jinxDemo:1},side:{},bfs:['zaun','targon','void'],runes:{Fury:6,Chaos:6},note:'',src:null}:record(i)
- if(!editId){delete draft.id;delete draft.custom;if(i!==undefined)draft.name+=tr('（自組）',' (custom)')}
+ if(!editId){delete draft.id;delete draft.custom;delete draft.official;if(i!==undefined)draft.name+=tr('（自組）',' (custom)')}
  buildZone='main';buildScope='pool';buildType='';buildQuery='';setupOpen=false;go('builder')
 }
 function preserveBuilder(){

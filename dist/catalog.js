@@ -720,11 +720,11 @@ function validateDeck(d){const errs=[];const legend=LEGENDS[d.legend];if(!legend
   if(c.fx.includes("unique1")&&n>1)errs.push(`「${c.zh}」獨特，牌組限1張`);
   if(c.fx.includes("signature")&&legend&&!c.tags.includes(legend.champ))errs.push(`專屬卡「${c.zh}」唔屬於 ${legend.champ}`);
   if(legend&&!c.domains.every(x=>legend.domains.includes(x)))errs.push(`「${c.zh}」流派唔符合傳奇`);
-  if(isBannedCard(c))errs.push(`「${c.zh}」係禁卡（繁中第二賽季禁卡表），構築賽唔可以用`);
+  if(!d.official&&isBannedCard(c))errs.push(`「${c.zh}」係禁卡（繁中第二賽季禁卡表），構築賽唔可以用`);
   if(!inEnvCard(c))errs.push(cardEnvHint(c));
   if(c.fx.includes("signature"))sig+=n});
  if(legend&&!inEnvLegend(legend))errs.push(`傳奇「${legend.zh}」係${legend.set}傳奇，${envName()}唔可以用`);
- d.bfs.forEach(id=>{if(isBannedBF(BFS[id]))errs.push(`戰場「${BFS[id].zh}」係禁卡（繁中第二賽季禁卡表），構築賽唔可以用`);
+ d.bfs.forEach(id=>{if(!d.official&&isBannedBF(BFS[id]))errs.push(`戰場「${BFS[id].zh}」係禁卡（繁中第二賽季禁卡表），構築賽唔可以用`);
   if(!inEnvBF(BFS[id]))errs.push(`戰場「${BFS[id].zh}」係${BFS[id].set}戰場，${envName()}唔可以用`)});
  /* 副牌（Side Deck）：最多10張，只可以放主牌類型（單位/法術/裝備，
     唔可以放符文/傳奇/戰場）；主+副同名合共最多3張（獨特1張），
@@ -738,7 +738,7 @@ function validateDeck(d){const errs=[];const legend=LEGENDS[d.legend];if(!legend
   if(c.fx.includes("unique1")&&(d.cards[id]||0)+n>1)errs.push(`「${c.zh}」獨特，主牌+副牌合共限1張`);
   if(c.fx.includes("signature")&&legend&&!c.tags.includes(legend.champ))errs.push(`副牌專屬卡「${c.zh}」唔屬於 ${legend.champ}`);
   if(legend&&!c.domains.every(x=>legend.domains.includes(x)))errs.push(`副牌「${c.zh}」流派唔符合傳奇`);
-  if(isBannedCard(c))errs.push(`副牌「${c.zh}」係禁卡（繁中第二賽季禁卡表），構築賽唔可以用`);
+  if(!d.official&&isBannedCard(c))errs.push(`副牌「${c.zh}」係禁卡（繁中第二賽季禁卡表），構築賽唔可以用`);
   if(!inEnvCard(c))errs.push("副牌"+cardEnvHint(c));
   if(c.fx.includes("signature"))sig+=n});
  if(sig>3)errs.push("專屬卡總數（主牌+副牌）超過3張");
