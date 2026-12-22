@@ -30,7 +30,7 @@ new MutationObserver(prompt).observe(document.querySelector('#modal'),{childList
 new MutationObserver(prompt).observe(document.querySelector('#zoom'),{childList:true,subtree:true});
 const originalShow=showModal;showModal=html=>{originalShow(html);if(uiLang==='en')try{translateDom(document.querySelector('#modal'))}catch(e){};prompt()};
 const oldAnswer=answer;answer=v=>{oldAnswer(v);prompt()};
-showToast=msg=>host()?.toast(window,text(msg));auInit=()=>{};sfx=()=>{};
+showToast=msg=>host()?.toast(window,text(msg));auInit=()=>true;sfx=name=>host()?.sound(window,name);
 const fx=(kind,data={})=>host()?.fx(window,kind,data);
 showVsScreen=async info=>{await fx('versus',{first:info.firstIsMe})};
 fxDrawFlight=(pi,id,idx)=>{if(view==='game'){emit();if(G?.phase==='setup')return;fx('draw',{pi,id:pi===0?id:null,idx})}};

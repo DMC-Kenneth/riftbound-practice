@@ -5,15 +5,21 @@
    URLs. This worker precaches the shell + .b64 payloads, serves .b64
    cache-first at runtime, and also answers any direct assets/* request
    (e.g. browser-fetched icons) by decoding the matching .b64. */
-const CACHE = "riftbound-practice-v1.4-beta-arcane-royal";
+const CACHE = "riftbound-practice-v1.4-arcane-royal";
 const SHELL = [
   "./",
   "./index.html",
   "./legacy.html",
   "./dist/index.html",
   "./dist/ui.css",
-  "./dist/app.js?rev=arcane5",
-  "./dist/release.js?rev=v14beta",
+  "./dist/app.js?rev=decree10",
+  "./dist/release.js?rev=v14",
+  "./dist/audio.js?rev=gold9",
+  "./dist/duel.js?rev=decree10",
+  "./dist/live-rules.css?rev=decree10",
+  "./dist/runtime/index.html?rev=decree10",
+  "./dist/runtime/original.js?rev=decree10",
+  "./dist/runtime/bridge.js?rev=decree10",
   "./manifest.webmanifest",
   "./assets-src/hero.webp.b64",
   "./assets-src/three.min.js.b64",

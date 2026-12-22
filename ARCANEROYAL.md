@@ -1,4 +1,4 @@
-# Arcane Royal — private rule-engine playtest
+# Arcane Royal — v1.4 rule-engine release
 
 The Godot 4.8 scene in `engine/` renders the arena and responds to actual turn, focus, and battlefield-control state. The browser touch interface handles portrait navigation, responsive portrait/landscape battle layouts, real card imagery, and animations. If WebGL 2 is unavailable, the illustrated arena remains playable.
 
@@ -32,3 +32,6 @@ Run `node check.js` (including actual move, focus, conquer, gainPoint, resource,
 - All 24 cards carrying the printed Accelerate flag now show a normal/Accelerate choice for human players, including the reason when the extra cost is unavailable. Payment and ready state are committed only when Accelerate is chosen and legal; Rek'Sai-granted Accelerate from other zones uses one decision, not two.
 - Round medallion label and turn number each occupy the same centered column. Token-safe names and minimum Might, protected and location-scoped targeting, invalid move/play guards, mandatory sacrifice affordability, Hidden alternate payment and burnout termination were checked in the original engine.
 - Reproduce the deterministic engine checks: `node scripts/check-audit.cjs`, `node scripts/audit-cards.cjs`, `node scripts/audit-triggers.cjs`, `node scripts/audit-matches.cjs`. The smoke audit exercises 1,974 card-play scenarios, 754 direct effect/trigger scenarios, 434 AI matches across 34 format-valid preset entries, and `python scripts/check-art.py` validates 761 art files. This is crash/invariant and targeted-rule coverage, not proof of every possible combination, trigger order or card interpretation. UI and network paths are not simulated by the headless tests.
+
+## v1.4 GitHub Pages release
+Latest private playtest (870425d): Gold payment choice, Card Sharp optional choices, exhausted card presentation, original synthesized music/audio and Imperial Decree combat fix. Classic v1.3 beta is available at legacy.html, with original assets, manifest and deck storage retained. See README.md for release-specific migration and fallback.

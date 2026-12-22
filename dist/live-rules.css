@@ -5,7 +5,7 @@
 #pieces .field .ctrl{position:absolute;left:5%;top:5%;background:#081422d9;color:#ffe1a7;font:600 clamp(8px,2.8cqh,12px)/1.2 -apple-system,sans-serif;padding:2px 5px;border-radius:4px}
 #pieces .field span{white-space:normal;overflow-wrap:anywhere;padding:2px 4px;font-size:clamp(10px,3.4cqh,15px)}
 #pieces .piece{z-index:4}
-#pieces .piece.exhausted img{filter:brightness(.64) saturate(.82);outline-color:#8a9cab;box-shadow:0 2px 0 #647386,0 2px 6px #000}
+#pieces .piece.exhausted img{inset:auto;top:50%;left:50%;width:var(--card-w);height:var(--card-h);transform:translate(-50%,-50%) rotate(90deg);filter:grayscale(1) brightness(.74);outline-color:#8a9cab;box-shadow:0 2px 0 #647386,0 2px 6px #000}
 #pieces .piece.unit-picked img{outline:2px solid #8cf8f9;box-shadow:0 0 14px #29e5dc}
 #pieces .unit-damage,#pieces .unit-stun{position:absolute;top:-3px;left:-3px;font:700 11px/1.1 sans-serif;background:#771d28;color:white;padding:2px;border-radius:4px}
 #pieces .unit-stun{left:auto;right:-3px;background:#81531c}
@@ -163,3 +163,14 @@ body.match.portrait-match #hud .feed span{
 #hud .orb{grid-template-columns:1fr;justify-content:center;justify-items:center;align-content:center;text-align:center}
 #hud .orb small,#hud .orb .turn-number{display:block;width:100%;text-align:center;line-height:1.05}
 #hud .orb .turn-number{font-variant-numeric:tabular-nums}
+
+/* Gold uses a compact, separately labelled counter without covering rune symbols. */
+.gold-rack{display:flex;align-items:center;justify-content:flex-end;gap:3px;color:#f3d186;white-space:nowrap;font-size:11px;line-height:1;flex:none}
+.gold-coin{display:grid;place-items:center;width:15px;height:15px;border:1px solid #ffe0a1;border-radius:50%;background:radial-gradient(circle,#ffe6a0,#a2661a);box-shadow:0 0 4px #efbe5a;color:#85500f;font-size:8px;font-style:normal}
+.gold-coin.spent{background:#4c535d;color:#aab1be;border-color:#858b94;box-shadow:none;filter:grayscale(1)}
+.gold-rack b{font-variant-numeric:tabular-nums;font-size:11px}
+#hud .portrait-rack .gold-rack{max-width:52px}
+#hud .portrait-rack:has(.gold-rack) .rune-info small{display:none}
+
+.audio-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 18px}
+.audio-choices button{min-width:0;padding:8px 4px}

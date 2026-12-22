@@ -1,13 +1,15 @@
 {
   "commit": "755e071",
   "upstream_sha256": "97d3fc887bd60e54e903e87b898ba76b89f93eef058e015ad93006c318de353e",
-  "runtime_sha256": "15acee560f8998a8baa0fb754a9a5176401344cd1d7f155efa5d11006654cceb",
+  "runtime_sha256": "d483bf00112615d534c7dde6b86c35c6f1f586274af979c9d1a703a50a46036c",
   "patches": [
     "uncontested-showdown-focus-344.2",
     "unoccupied-battlefield-control-187.4.c-323.6",
     "same-turn-score-gate-471.1-purpose-power-and-standard-move",
     "owner-aware-locations-and-scoped-spell-targets",
     "audit-token-minimum-might-accelerate-burnout-target-choice-hidden-scope-moves",
-    "audit-guard-nested-draws-hidden-payment-generic-spell-targets-and-mandatory-costs"
+    "audit-guard-nested-draws-hidden-payment-generic-spell-targets-and-mandatory-costs",
+    "gold-payment-choice-and-card-sharp-optional-both-players",
+    "imperial-decree-turn-long-delayed-damage-trigger-and-combat-cleanup"
   ]
 }

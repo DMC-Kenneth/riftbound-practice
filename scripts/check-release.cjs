@@ -1,9 +1,9 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const {execFileSync}=require('child_process');
-assert.equal(fs.readFileSync('VERSION','utf8').trim(),'v1.4 beta');
+assert.equal(fs.readFileSync('VERSION','utf8').trim(),'v1.4');
 assert(fs.readFileSync('legacy.html').equals(execFileSync('git',['show','755e071:index.html'],{maxBuffer:5e6})));
 assert(fs.readFileSync('manifest.webmanifest').equals(execFileSync('git',['show','755e071:manifest.webmanifest'],{maxBuffer:5e6})));
-assert(fs.readFileSync('sw.js','utf8').includes('riftbound-practice-v1.4-beta-arcane-royal'));
+assert(fs.readFileSync('sw.js','utf8').includes('riftbound-practice-v1.4-arcane-royal'));
 const root=fs.readFileSync('index.html','utf8');
 assert(root.includes('<base href="./dist/">'));
 for(const [,path] of root.matchAll(/(?:src|href)="([^"]+)"/g)){

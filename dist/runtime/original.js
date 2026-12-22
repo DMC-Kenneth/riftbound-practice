@@ -3425,7 +3425,7 @@ function deflectAmt(u){let a=0;const c=CARDS[u.cardId]||{fx:[]};
 function hasDeflect(u){return deflectAmt(u)>0}
 function assignedLast(u){return u.cardId==="ogn068"||u.cardId==="sfd173"||hasFx(u,"backline")}
 function gearCount(pi){return P(pi).gear.length+P(pi).gold+P(pi).goldExh}
-function addGold(pi,n,exhausted){const p=P(pi);if(exhausted===false)p.gold+=n;else p.goldExh+=n;log(`${whoOf(p)}打出金幣衍生物×${n}${exhausted===false?"":"（休眠）"}。`)}
+function addGold(pi,n,exhausted){const p=P(pi);if(exhausted===false)p.gold+=n;else p.goldExh+=n;sfx("goldGain");log(`${whoOf(p)}打出金幣衍生物×${n}${exhausted===false?"":"（休眠）"}。`)}
 function drawCard(p,silent){
  if(!G||G.over||p._burning)return null;
  let burns=0;
@@ -3494,8 +3494,30 @@ function canPay(p,energy,power,domain){energy=Math.max(0,energy-(p.energyPool||0
  return readyRunes(p)>=energy&&needFromReady<=readyRunes(p)}
 function spendGold(p){p.gold--;p.spentPowerThisTurn++;
  if(p.legend.id==="renataglasc"&&p.score>=G.victory-3){p.energyPool++;log("睿娜妲傳奇：金幣額外產生1能量。")}
- log(`${whoOf(p)}消耗金幣產生符能。`)}
-function pay(p,energy,power,domain){
+ sfx("gold");log(`${whoOf(p)}消耗金幣產生符能。`)}
+/* Gold is an optional alternative source of Wild Power. Preview the entire choice
+   before committing payment; pool resources are already generated and used first. */
+function goldPaymentRange(p,power,domain){
+ const need=Math.max(0,power-poolPower(p,domain));
+ const eligible=p.runes.filter(r=>domain==="any"||r.domain===domain).length;
+ return {need,eligible,min:Math.max(0,need-eligible),max:Math.min(need,p.gold||0)};
+}
+async function pay(p,energy,power,domain){
+ const {need,eligible,min,max}=goldPaymentRange(p,power,domain);
+ let goldCount=min;
+ if(max>min){
+  const pi=G.players.indexOf(p),d=domain==="any"?"任意":(DOM[domain]||domain);
+  if(p.isAI){goldCount=max} // Preserve reusable runes when a ready Gold can cover the cost.
+  else {
+   const options=Array.from({length:max-min+1},(_,i)=>min+i);
+   const selected=await askP(pi,`<h3>選擇符能支付方式</h3><p>需支付 ${power} 符能（${d}）；扣除已有符能後尚需 ${need}。</p><p class="mut">可回收符文 ${eligible} 張 · 活躍金幣 ${p.gold} 枚 · 休眠金幣 ${p.goldExh||0} 枚（不可使用）</p><div class="acts gold-payment">${options.map(n=>`<button class="${n===max?'primary':''}" onclick="answer('gold:${n}')">${n?`消耗 ${n} 枚金幣`:''}${n&&need-n?' ＋ ':''}${need-n?`回收 ${need-n} 張符文`:''}</button>`).join("")}</div>`);
+   const chosen=typeof selected==="string"&&/^gold:\d+$/.test(selected)?Number(selected.slice(5)):min;
+   if(options.includes(chosen))goldCount=chosen;
+  }
+ }
+ return payNow(p,energy,power,domain,goldCount);
+}
+function payNow(p,energy,power,domain,goldCount=0){
  let e=energy;
  if(G&&G.combat&&p.poolShowdown){const u=Math.min(e,p.poolShowdown);p.poolShowdown-=u;e-=u}
  if(p._payPurpose==="spell"&&p.energyPoolSpell){const u=Math.min(e,p.energyPoolSpell);p.energyPoolSpell-=u;e-=u}
@@ -3509,6 +3531,7 @@ function pay(p,energy,power,domain){
  if(pw>0&&p._payPurpose==='gear'&&p.powerPoolGear){const u=Math.min(pw,p.powerPoolGear);p.powerPoolGear-=u;pw-=u;p.spentPowerThisTurn+=u}
  if(pw>0&&p.powerPool.any){const u=Math.min(pw,p.powerPool.any);p.powerPool.any-=u;pw-=u;p.spentPowerThisTurn+=u}
  if(pw>0&&domain==="any"){for(const k of Object.keys(p.powerPool)){if(pw<=0)break;if(k==="any")continue;const u=Math.min(pw,p.powerPool[k]);p.powerPool[k]-=u;pw-=u;p.spentPowerThisTurn+=u}}
+ while(pw>0&&goldCount>0&&p.gold>0){spendGold(p);pw--;goldCount--}
  const cand=p.runes.filter(r=>domain==="any"||r.domain===domain).sort((a,b)=>(a.ready?1:0)-(b.ready?1:0));
  let recycled=0;
  for(const r of cand){if(pw<=0)break;p.runes.splice(p.runes.indexOf(r),1);p.runeDeck.unshift(r.domain);pw--;recycled++;p.spentPowerThisTurn++}
@@ -3570,7 +3593,7 @@ async function discardCards(pi,n,reason){const p=P(pi);let done=0;
   log(`${whoOf(p)}棄置「${CARDS[id].zh}」。`);if(id==="ogn182")drawCard(p);
   p.units.filter(u=>hasFx(u,"jinxRebel")).forEach(u=>{u.ready=true;u.temp=(u.temp||0)+1;log(`「${CARDS[u.cardId].zh}」因棄牌活躍，戰力+1。`)});
   if(id==="flame"&&canPay(p,0,1,"Fury")){let yes=p.isAI?true:await askP(pi,`<h3>咬咬燃燒彈</h3><p>付狂怒符能（回收一張狂怒符文）打出佢？</p><div class="acts"><button class="primary" onclick="answer(true)">打出</button><button onclick="answer(false)">唔打</button></div>`);
-   if(yes){pay(p,0,1,"Fury");p.trash.splice(p.trash.indexOf(id),1);p.playedThisTurn++;await playUnit(pi,id,"base",{});await afterPlayCard(pi,CARDS[id])}}}
+   if(yes){await pay(p,0,1,"Fury");p.trash.splice(p.trash.indexOf(id),1);p.playedThisTurn++;await playUnit(pi,id,"base",{});await afterPlayCard(pi,CARDS[id])}}}
  return done}
 async function vision(pi){const p=P(pi);if(!p.mainDeck.length)return;await lookTop(pi,1);if(!p.mainDeck.length)return;const top=p.mainDeck[p.mainDeck.length-1];
  let rec=p.isAI?CARDS[top].energy>=6:await askP(pi,`<h3>預見</h3><p>主牌堆頂係「${CARDS[top].zh}」（${CARDS[top].energy}費）。回收佢（放回牌堆底）？</p><div class="acts"><button onclick="answer(true)">回收</button><button class="primary" onclick="answer(false)">留喺頂</button></div>`);
@@ -3586,11 +3609,11 @@ async function buffUnit(u){if(!u||!unitByUid(u.uid))return false;
  if(u.cardId==="sfd047")await readyUnit(u.owner,u,true);
  const mist=P(u.owner).gear.find(g=>g.cardId==="ogn152"&&g.ready);
  if(mist&&canPay(P(u.owner),0,1,"Body")&&await askYes(u.owner,"霧落","付身軀符能並休眠霧落，活躍被增益單位？",false)){
-  pay(P(u.owner),0,1,"Body");mist.ready=false;await readyUnit(u.owner,u,true)}return true}
+  await pay(P(u.owner),0,1,"Body");mist.ready=false;await readyUnit(u.owner,u,true)}return true}
 async function mightyCheck(u,before){if(before||!isMighty(u))return;const p=P(u.owner);
  if(p.legend.id==="fiora"&&p.legendReady){let yes=p.isAI?true:await askP(u.owner,`<h3>菲歐拉傳奇</h3><p>「${unitName(u)}」變為威猛。休眠傳奇，休眠導引1張符文？</p><div class="acts"><button class="primary" onclick="answer(true)">導引</button><button onclick="answer(false)">唔使</button></div>`);
   if(yes){p.legendReady=false;channel(p,1,true);log("菲歐拉傳奇休眠導引1張符文。")}}
- const w=p.units.find(x=>hasFx(x,"fioraWorthy"));if(w&&canPay(p,0,1,"Order")&&!u.ready){pay(p,0,1,"Order");u.ready=true;log("菲歐拉・配得榮耀令威猛單位活躍。")}}
+ const w=p.units.find(x=>hasFx(x,"fioraWorthy"));if(w&&canPay(p,0,1,"Order")&&!u.ready){await pay(p,0,1,"Order");u.ready=true;log("菲歐拉・配得榮耀令威猛單位活躍。")}}
 function spawnToken(pi,kind,loc,ready){const conf={recruit:{n:"侍從",m:1},sprite:{n:"精靈",m:3},mech:{n:"機甲",m:3},sand:{n:"沙兵",m:2},bird:{n:"戰鷹",m:1},reflection:{n:"映像",m:0}}[kind];
  const u={uid:uidSeq++,cardId:"token",token:kind,tokenName:conf.n,tokenMight:conf.m,owner:pi,loc,ready:!!ready,damage:0,buffs:0,temp:0,equip:0,stunned:false,temporary:kind==="sprite"};
  if(P(pi).units.some(x=>x.cardId==="sfd171"))u.ready=true;
@@ -3604,7 +3627,7 @@ function spawnToken(pi,kind,loc,ready){const conf={recruit:{n:"侍從",m:1},spri
   G.pendingTriggers.push({type:"zilean",pi,kind,loc,ready:u.ready,temporary:u.temporary})}
  if(kind==="sand"&&P(pi).legend.id==="azir"){const g=P(pi).gear.find(g=>isEquipment(CARDS[g.cardId]));
   if(g){const cost=EQUIP_COST[g.cardId]||[0,"any"];
-   if(canPay(P(pi),cost[0],0,cost[1])){pay(P(pi),cost[0],0,cost[1]);attachGear(pi,g,u,true)}}}
+   if(canPay(P(pi),cost[0],0,cost[1])){payNow(P(pi),cost[0],0,cost[1]);attachGear(pi,g,u,true)}}}
  return u}
 /* ===== 潛能怒放：經驗 / 等級 / 預知 / 動物標籤 ===== */
 function gainXP(pi,n){const p=P(pi);p.xp=(p.xp||0)+n;p.xpGainedThisTurn=true;
@@ -3643,10 +3666,10 @@ async function killUnit(u,cause,opts){opts=opts||{};const p=P(u.owner);const idx
  if(zh&&!opts.noReplace){await killGear(u.owner,zh,"中婭沙漏代替死亡");u.damage=0;await recallUnit(u,true);
   log(`中婭沙漏代替「${unitName(u)}」死亡，休眠召回。`);return false}
  if(u.armoryGuard&&canPay(p,0,1,"Fury")&&await askYes(u.owner,"無牌照軍械庫",`付狂怒符能，召回「${unitName(u)}」代替死亡？`)){
-  pay(p,0,1,"Fury");u.armoryGuard=false;u.damage=0;await recallUnit(u,true);return false}
+  await pay(p,0,1,"Fury");u.armoryGuard=false;u.damage=0;await recallUnit(u,true);return false}
  if(p.legend.id==="sett"&&p.legendReady&&u.buffs>0&&canPay(p,0,1,"any")&&
   await askYes(u.owner,"賽特傳奇",`付任意符能並休眠傳奇，消耗增益召回「${unitName(u)}」代替死亡？`)){
-  pay(p,0,1,"any");p.legendReady=false;await spendBuff(u);u.damage=0;await recallUnit(u,true);return false}
+  await pay(p,0,1,"any");p.legendReady=false;await spendBuff(u);u.damage=0;await recallUnit(u,true);return false}
  const soraka=p.units.find(x=>x.cardId==="sfd173"&&x.uid!==u.uid&&x.loc===u.loc&&typeof u.loc==="number"&&might(u)<might(x));
  if(soraka&&!opts.noReplace){u.damage=0;await recallUnit(u,true);
   log(`索拉卡代替「${unitName(u)}」死亡，治療休眠召回。`);return false}
@@ -3656,7 +3679,7 @@ async function killUnit(u,cause,opts){opts=opts||{};const p=P(u.owner);const idx
   log(`戰術撤退代替「${unitName(u)}」死亡，治療休眠召回。`);return false}
  if(opts.inCombat&&typeof u.loc==="number"&&G.bfs[u.loc].id==="unlbf206"&&canPay(p,0,3,"any")&&
   await askYes(u.owner,"破曉喘息","付3任意符能，治療休眠召回代替戰鬥死亡？",true)){
-  pay(p,0,3,"any");u.damage=0;await recallUnit(u,true);
+  await pay(p,0,3,"any");u.damage=0;await recallUnit(u,true);
   log(`破曉喘息代替「${unitName(u)}」戰鬥死亡。`);return false}
  const diedAlone=p.units.filter(x=>x.loc===u.loc).length===1;
  const wasBuffed=u.buffs>0,loc=u.loc,owner=u.owner;
@@ -3701,7 +3724,7 @@ async function killUnit(u,cause,opts){opts=opts||{};const p=P(u.owner);const idx
   const kp=P(opts.killerPi);
   if(kp.trash.includes("ogn037")&&canPay(kp,1,1,"Fury")&&
    await askYes(opts.killerPi,"不死鳳凰","付1能量狂怒符能，由棄牌區打出不死鳳凰？")){
-   pay(kp,1,1,"Fury");kp.trash.splice(kp.trash.indexOf("ogn037"),1);
+   await pay(kp,1,1,"Fury");kp.trash.splice(kp.trash.indexOf("ogn037"),1);
    await playFromZone(opts.killerPi,"ogn037",{freeEnergy:true,freePower:true,fromZone:"trash"})}}
  /* 阿克尚奪取裝備：離場歸還 */
  for(const g of[...p.gear])if(g.stolenBy===u.uid){
@@ -3754,6 +3777,22 @@ async function flushPendingConquers(opts){opts=opts||{};
     G.pendingConquer.shift();continue}
    if(G.pendingConquer[0].needsFocus){if(G.combat)break;await showdown(pi,bf)}else await conquer(pi,bf)}}
  finally{G._flushingConquer=false}}
+/* Imperial Decree OGN-221 creates a turn-long delayed kill trigger. It does
+   not alter lethal damage, and the spell's controller owns the resulting kill. */
+function imperialSources(){
+ const sources=[];
+ for(const pi of [opp(G.turn),G.turn])for(let n=Number(P(pi).imperial)||0;n>0;n--)sources.push(pi);
+ return sources;
+}
+async function resolveImperialDamage(uid,sources,inCombat=false){
+ for(const pi of sources){
+  const u=unitByUid(uid);if(!u||G.over)break;
+  log(`帝王聖旨觸發：${whoOf(P(pi))}將消滅實際受到傷害的「${unitName(u)}」。`);
+  await temporaryChainWindow(pi,[u],[],{label:"帝王聖旨觸發",description:`${whoOf(P(pi))}的帝王聖旨：消滅受到傷害的「${unitName(u)}」。`});
+  const live=unitByUid(uid);
+  if(live&&!G.over)await killUnit(live,"帝王聖旨",{killerPi:pi,bySpell:true,inCombat});
+ }
+}
 async function dealDamage(u,amt,srcPi,isSpellAbility,opts){opts=opts||{};
  if(amt<=0||!unitByUid(u.uid))return false;
  if(isSpellAbility&&P(u.owner).unyielding){log("不滅之靈防止法術/異能傷害。");return false}
@@ -3763,11 +3802,12 @@ async function dealDamage(u,amt,srcPi,isSpellAbility,opts){opts=opts||{};
  if(u.doubleDamageTaken)amt*=2;
  if(isSpellAbility&&typeof u.loc==="number"&&G.bfs[u.loc].id==="void")amt+=1;
  u.damage+=amt;log(`「${unitName(u)}」受到 ${amt} 點傷害（累計 ${u.damage}/${might(u)}）。`);fxDamageNum(u.uid,amt);
- if(P(srcPi).imperial||P(u.owner).imperial){await killUnit(u,"帝王聖旨",{killerPi:srcPi,bySpell:opts.fromSpell});return true}
- if(u.guillotine){u.guillotine=false;await killUnit(u,"諾克薩斯斷頭台",{killerPi:srcPi,bySpell:opts.fromSpell});return true}
- if(P(srcPi).units.some(x=>hasFx(x,"elderDragon"))&&srcPi!==u.owner&&amt>0)
+ const decree=imperialSources(); // capture only effects active when positive damage was dealt
+ if(u.guillotine){u.guillotine=false;await killUnit(u,"諾克薩斯斷頭台",{killerPi:srcPi,bySpell:opts.fromSpell})}
+ else if(P(srcPi).units.some(x=>hasFx(x,"elderDragon"))&&srcPi!==u.owner&&amt>0)
   await killUnit(u,"遠古巨龍：任意傷害即消滅敵方單位",{killerPi:srcPi,bySpell:opts.fromSpell});
  else if(u.damage>=might(u))await killUnit(u,null,{killerPi:srcPi,bySpell:opts.fromSpell});
+ if(decree.length)await resolveImperialDamage(u.uid,decree,!!G.combat);
  return true}
 async function healAll(){allUnits().forEach(u=>u.damage=0)}
 function protectedFromChoice(pi,u){return u.owner!==pi&&(u.cardId==="sfd105"||hasFx(u,"baron")||
@@ -3796,17 +3836,17 @@ chosen=uid&&list.some(u=>u.uid===uid)?unitByUid(uid):null}
  if(chosen.owner!==pi&&(opts.spell||opts.ability!==false)){
   const d=deflectAmt(chosen)+(chosen.tempDeflect||0);
   if(d>0){if(!canPay(P(pi),0,d,"any")){log(`偏折${d}：符能不足，唔能夠選擇「${unitName(chosen)}」。`);return null}
-   pay(P(pi),0,d,"any");log(`偏折：付${d}任意符能選擇「${unitName(chosen)}」。`)}}
+   await pay(P(pi),0,d,"any");log(`偏折：付${d}任意符能選擇「${unitName(chosen)}」。`)}}
  /* 選擇觸發 */
  if(chosen.owner===pi){
   if(chosen.cardId==="sfd057")await tempMight(pi,chosen,1);
   if(opts.spell&&chosen.cardId==="sfd142"){drawCard(P(pi));log("傑・梅達達被法術選擇，抽1。")}
   const wheel=P(pi).gear.find(g=>g.cardId==="sfd144"&&g.ready);
   if(wheel&&canPay(P(pi),1,0,"any")&&await askYes(pi,"靈魂之輪","付1能量休眠靈魂之輪抽1？",false)){
-   pay(P(pi),1,0,"any");wheel.ready=false;drawCard(P(pi))}
+   await pay(P(pi),1,0,"any");wheel.ready=false;drawCard(P(pi))}
   if(P(pi).legend.id==="irelia"&&P(pi).legendReady&&canPay(P(pi),0,1,"any")&&!chosen.ready&&
    await askYes(pi,"伊瑞莉雅傳奇","休眠傳奇付任意符能，活躍被選擇單位？",false)){
-   pay(P(pi),0,1,"any");P(pi).legendReady=false;await readyUnit(pi,chosen,true)}
+   await pay(P(pi),0,1,"any");P(pi).legendReady=false;await readyUnit(pi,chosen,true)}
   if(opts.spell&&typeof chosen.loc==="number"&&G.bfs[chosen.loc].id==="ognbf292"&&!P(pi).dreamTreeTurn){
    P(pi).dreamTreeTurn=true;drawCard(P(pi));log("夢境之樹：首次選擇此處友方單位，抽1。")}
  }else{
@@ -3839,7 +3879,7 @@ async function playUnit(pi,cardId,loc,opts){const p=P(pi),card=CARDS[cardId];
  if(cardId==="unl144")ready=false;
  if(!opts.accelDecided&&opts.fromZone&&opts.fromZone!=="hand"&&p.units.some(u=>u.cardId==="sfd029")&&card.fx.includes("accel")===false&&canPay(p,1,1,powerDomain(card))){
   if(await askYes(pi,"雷珂煞・破門者","此單位由非手牌打出獲得急速，額外付1能量1符能活躍進場？",true)){
-   pay(p,1,1,powerDomain(card));ready=true}}
+   await pay(p,1,1,powerDomain(card));ready=true}}
  const u={uid:uidSeq++,cardId,owner:pi,loc,ready,damage:0,buffs:0,temp:0,equip:0,stunned:false,temporary:card.fx.includes("temporary")};
  p.units.push(u);log(`${whoOf(p)}打出「${card.zh}」到${loc==="base"?"基地":"戰場"+(loc+1)}${ready?"（活躍）":"（休眠）"}。`);
  if(card.tags.includes(p.legend.champ))await playCutscene({kind:"champion",kindLabel:"英雄登場",title:card.zh,
@@ -3870,7 +3910,7 @@ async function onPlayUnit(pi,u,opts){opts=opts||{};const p=P(pi),card=CARDS[u.ca
    if(id){p.trash.splice(p.trash.indexOf(id),1);p.hand.push(id);log(`「${CARDS[id].zh}」返回手牌。`)}}}
  if(fx.includes("bounceOther")){const t=await chooseUnit(pi,x=>x.uid!==u.uid&&typeof x.loc==="number","將戰場另一名單位返回手牌");if(t)await bounceUnit(t)}
  if(fx.includes("clockwork")&&canPay(p,0,1,"Calm")){let yes=p.isAI?p.hand.length<4:await askP(pi,`<h3>發條管理員</h3><p>額外付止靜符能抽1張？</p><div class="acts"><button class="primary" onclick="answer(true)">抽</button><button onclick="answer(false)">唔抽</button></div>`);
-  if(yes){pay(p,0,1,"Calm");drawCard(p)}}
+  if(yes){await pay(p,0,1,"Calm");drawCard(p)}}
  if(fx.includes("poroHerder")&&p.units.some(x=>x.uid!==u.uid&&CARDS[x.cardId]&&CARDS[x.cardId].tags.includes("Poro"))){await buffUnit(u);drawCard(p)}
  if(fx.includes("wildclaw")){const src=p.units.find(x=>x.buffs>0);if(src){await spendBuff(src);await buffUnit(u);u.ready=true}}
  if(fx.includes("channelExh"))channel(p,1,true);
@@ -3886,7 +3926,7 @@ async function onPlayUnit(pi,u,opts){opts=opts||{};const p=P(pi),card=CARDS[u.ca
    const t=await chooseUnit(pi,x=>x.owner===pi&&x.loc===u.loc&&x.uid!==u.uid,"燦星之泉：揀單位回基地");
    if(t)await moveUnitTo(pi,t,"base",{noShowdown:true})}}
  if(typeof u.loc==="number"&&G.bfs[u.loc].id==="unlbf218"&&canPay(p,1,0,"any")&&
-  await askYes(pi,"哨兵崗哨","付1能量增益此單位？",true)){pay(p,1,0,"any");await buffUnit(u)}
+  await askYes(pi,"哨兵崗哨","付1能量增益此單位？",true)){await pay(p,1,0,"any");await buffUnit(u)}
  if(fx.includes("walkingRoost")){spawnToken(opp(pi),"bird","base");
   log("步行鳥巢：對手打出戰鷹衍生物到基地。")}
  {const vx=P(opp(pi)).units.find(x=>hasFx(x,"vexApathetic")&&typeof x.loc==="number");
@@ -3911,7 +3951,7 @@ async function onPlayUnit(pi,u,opts){opts=opts||{};const p=P(pi),card=CARDS[u.ca
    const x=await chooseGear(pi,(g,q)=>q===pi&&isEquipment(CARDS[g.cardId]),"武器大師：揀裝備");
    if(x){const cost=EQUIP_COST[x.g.cardId]||[0,card.domains[0]];
     const pw=Math.max(0,1-1);
-    if(canPay(p,cost[0],pw,cost[1])){pay(p,cost[0],pw,cost[1]);await attachGear(pi,x.g,u,true)}}}}
+    if(canPay(p,cost[0],pw,cost[1])){await pay(p,cost[0],pw,cost[1]);await attachGear(pi,x.g,u,true)}}}}
  if(p.legend.id==="volibear"&&p.legendReady&&isMighty(u)){p.legendReady=false;channel(p,1,true);log("弗力貝爾傳奇：打出威猛單位，休眠導引1張符文。")}}
 /* ===== 通用效果（全卡池） ===== */
 function fxOps(card,prefix){return card.fx.filter(f=>f.startsWith(prefix+":")).map(f=>f.slice(prefix.length+1))}
@@ -3985,7 +4025,7 @@ async function bounceUnit(u){if(!u||!unitByUid(u.uid))return false;
  log(`「${unitName(u)}」返回擁有者手牌。`);
  if(typeof wasLoc==="number"&&G.bfs[wasLoc]&&G.bfs[wasLoc].id==="unlbf214"&&canPay(P(owner),1,0,"any")&&
   await askYes(owner,"幽冥碼頭","付1能量休眠導引1張符文？",false)){
-  pay(P(owner),1,0,"any");channel(P(owner),1,true);log("幽冥碼頭：休眠導引1符文。")}
+  await pay(P(owner),1,0,"any");channel(P(owner),1,true);log("幽冥碼頭：休眠導引1符文。")}
  updateControl();await flushPendingConquers();return true}
 /* ===== 全效果引擎（268張原簡化卡 + 傳奇 + 戰場，逐張跟真卡文） ===== */
 function unitName(u){return u.tokenName||(CARDS[u.cardId]?CARDS[u.cardId].zh:"衍生物")}
@@ -4197,9 +4237,15 @@ const FULL_PLAY={
     for(const t of[...P(pi).units.filter(x=>x.loc!==dest)]){
      if(P(pi).isAI||await askYes(pi,"巴德・反覆無常",`移動「${unitName(t)}」到${BFS[G.bfs[dest].id].zh}？`))t.loc=dest}
     updateControl();await conquer(pi,dest)}}},
- sfd081:async pi=>{addGold(pi,1);
-  const yes=await askYes(opp(pi),"紙牌高手","你都打出金幣衍生物？",true);
-  if(yes){addGold(opp(pi),1);addGold(pi,1)}},
+ sfd081:async pi=>{
+  const other=opp(pi),owner=P(pi),rival=P(other);
+  const own=await askYes(pi,"老千","你可以打出 1 枚休眠金幣。是否打出？",true);
+  if(own)addGold(pi,1);else log(`${whoOf(owner)}選擇不打出老千的金幣。`);
+  // An opponent may benefit from Gold, but doing so also gives the controller one.
+  const aiWantsGold=(rival.gold+rival.goldExh)<2&&rival.hand.some(id=>(CARDS[id]?.power||0)>0)&&(owner.score<G.victory-1||rival.score>=owner.score);
+  const yes=await askYes(other,"老千：對手選擇","你可以打出 1 枚休眠金幣；如果接受，老千的操控者也會額外打出 1 枚。是否打出？",aiWantsGold);
+  if(yes){addGold(other,1);addGold(pi,1)}else log(`${whoOf(rival)}拒絕老千的金幣。`);
+ },
  sfd082:async()=>{},sfd083:async()=>{},
  sfd084:async pi=>{const x=await chooseGear(pi,(g,q)=>q===pi,"杰西：可消滅友方裝備，之後本回合打出7費內裝備免能量（取消唔消）");
   if(x&&await killGear(pi,x.g,"杰西")){P(pi).gearFreeEnergy=true;log("杰西：本回合可免能量打裝備。")}},
@@ -4388,7 +4434,7 @@ const FULL_SPELL={
   P(pi).hideFree=true;log("本回合暗藏免費用。")},
  ogn268:async pi=>{const max=powerSources(P(pi),"any");
   let n=P(pi).isAI?Math.min(max,3):await askP(pi,`<h3>槍林彈雨</h3><p>付幾多任意符能？（最多${max}，對所有戰場敵方單位造成等量傷害）</p><div class="acts">${Array.from({length:max+1},(_,i)=>`<button onclick="answer(${i})">${i}</button>`).join("")}</div>`);
-  n=Number(n||0);if(n>0)pay(P(pi),0,n,"any");
+  n=Number(n||0);if(n>0)await pay(P(pi),0,n,"any");
   if(n>0)for(const t of[...allUnits().filter(u=>u.owner!==pi&&typeof u.loc==="number")])
    await dealDamage(t,n,pi,true,{fromSpell:true})},
  ogn270:async pi=>{const a=await chooseUnit(pi,u=>u.owner===pi&&u.loc==="base","表演終結者：增益基地友方單位",{spell:true});if(!a)return;
@@ -4446,7 +4492,7 @@ const FULL_SPELL={
    ids.forEach(id=>{const i=p.mainDeck.lastIndexOf(id);if(i>=0)p.mainDeck.splice(i,1)});
    if(pick)p.hand.push(pick);
    recycleToBottom(pi,ids.filter(id=>id!==pick));await onRecycle(pi,ids.filter(id=>id!==pick).length)}
-  if(canPay(p,0,1,"Chaos")&&await askYes(pi,"精準射擊重複","付渾沌符能重複？",false)){pay(p,0,1,"Chaos");await FULL_SPELL.sfd122(pi)}},
+  if(canPay(p,0,1,"Chaos")&&await askYes(pi,"精準射擊重複","付渾沌符能重複？",false)){await pay(p,0,1,"Chaos");await FULL_SPELL.sfd122(pi)}},
  sfd129:async pi=>{const t=await chooseUnit(pi,u=>u.owner!==pi,"誘惑：移動敵方單位",{spell:true});if(!t)return;
   const dests=["base",0,1].filter(d=>d!==t.loc&&allUnits().some(u=>u.owner===t.owner&&u.loc===d));
   if(!dests.length)return;
@@ -4463,7 +4509,7 @@ const FULL_SPELL={
   for(const q of[0,1])for(const g of[...P(q).gear])await bounceGear(q,g);
   log("下沉：所有單位與裝備返回擁有者手牌。")},
  sfd154:async pi=>{const u=spawnToken(pi,"sand",G.combat?G.combat.bf:"base");
-  if(canPay(P(pi),0,1,"Order")&&await askYes(pi,"衛兵！","付秩序符能令沙兵活躍？")){pay(P(pi),0,1,"Order");u.ready=true}},
+  if(canPay(P(pi),0,1,"Order")&&await askYes(pi,"衛兵！","付秩序符能令沙兵活躍？")){await pay(P(pi),0,1,"Order");u.ready=true}},
  sfd162:async pi=>{const t=await chooseUnit(pi,u=>typeof u.loc==="number"&&might(u)<=2,"血錢：消滅戰場2戰力或以下單位",{spell:true});
   if(!t){log("血錢：無合法目標（戰場上無2戰力或以下、可以選擇嘅單位），無單位被消滅，所以唔打出金幣。");return}
   if(!unitByUid(t.uid)||typeof t.loc!=="number"||might(t)>2){
@@ -4557,7 +4603,7 @@ async function conquerUnitTriggers(pi,bf,svell){const p=P(pi);
    if(await askYes(pi,"無情追擊",`「${unitName(u)}」征服後移動回基地？`,false))await moveUnitTo(pi,u,"base",{noShowdown:true})}
   switch(u.cardId){
    case "ogn034":if(excessAt(pi,bf)>=5)gainPoint(pi,"泰達米爾過量傷害",bf);break;
-   case "ogn035":if(canPay(p,1,0,"any")&&await askYes(pi,"汎・獵人","付1能量將汎返回手牌？",false)){pay(p,1,0,"any");await bounceUnit(u)}break;
+   case "ogn035":if(canPay(p,1,0,"any")&&await askYes(pi,"汎・獵人","付1能量將汎返回手牌？",false)){await pay(p,1,0,"any");await bounceUnit(u)}break;
    case "ogn039":drawCard(p);break;
    case "ogn112":{await playSpellFromTrash(pi,c=>c.energy<p.score,{freeEnergy:true,optional:true,recycleAfter:true,title:"凱莎・進化：可打出棄牌區法術（能量小於分數，免能量）"});break}
    case "ogn155":{const draw=await askYes(pi,"奇亞娜・勝利者","抽1張？（否＝休眠導引1符文）",p.hand.length<4);
@@ -4583,7 +4629,7 @@ async function conquerUnitTriggers(pi,bf,svell){const p=P(pi);
  if(!svell&&bfUnits(bf,pi).some(u=>p.gear.some(g=>g.attached===u.uid&&g.cardId==="sfd059"))){
   log("斯弗頌歌爾複製單位文字：征服效果額外觸發。");await conquerUnitTriggers(pi,bf,true)}
  if(p.legend.id==="sett"&&!p.legendReady){p.legendReady=true;log("賽特傳奇：征服後活躍。")}
- if(p.legend.id==="irelia"&&!p.legendReady&&canPay(p,1,0,"any")&&await askYes(pi,"伊瑞莉雅傳奇","付1能量活躍傳奇？")){pay(p,1,0,"any");p.legendReady=true}
+ if(p.legend.id==="irelia"&&!p.legendReady&&canPay(p,1,0,"any")&&await askYes(pi,"伊瑞莉雅傳奇","付1能量活躍傳奇？")){await pay(p,1,0,"any");p.legendReady=true}
  if(p.legend.id==="vi"&&excessAt(pi,bf)>=3&&p.legendReady&&
   await askYes(pi,"菲艾傳奇","過量征服≥3：休眠傳奇，活躍一名單位？",true)){
   p.legendReady=false;const t=await chooseUnit(pi,x=>!x.ready,"菲艾傳奇：讓一名單位變為活躍狀態");
@@ -4726,7 +4772,7 @@ async function moveTriggers(pi,units,dest,from){const p=P(pi);
       const d=deflectAmt(u);if(d)t.tempDeflect=d}}break;
    case "sfd123":if(typeof dest==="number")await discardCards(pi,1,"腐敗執法者");break;
    case "sfd125":if(typeof dest==="number"&&canPay(p,0,1,"Chaos")&&await askYes(pi,"妖精搬運工","付渾沌符能移動另一單位到此戰場？")){
-     pay(p,0,1,"Chaos");const t=await chooseUnit(pi,x=>x.owner===pi&&x.uid!==u.uid&&x.loc!==dest,"妖精搬運工：揀單位移動");
+     await pay(p,0,1,"Chaos");const t=await chooseUnit(pi,x=>x.owner===pi&&x.uid!==u.uid&&x.loc!==dest,"妖精搬運工：揀單位移動");
      if(t)await moveUnitTo(pi,t,dest)}break;
    case "sfd130":addGold(pi,1);break;
    case "sfd137":if(typeof from==="number")await tempMight(pi,u,2);break;
@@ -4791,14 +4837,14 @@ async function attackDefendTriggers(attacker,bf){const defender=opp(attacker);
    }
    if(u.cardId==="unl065"&&ctx==="atk"&&canPay(P(pi),1,0,"any")&&
     await askYes(pi,"冰谷弓箭手","支付1能量，讓此處一名單位本回合戰力-1？",true)){
-    pay(P(pi),1,0,"any");
+    await pay(P(pi),1,0,"any");
     const t=await chooseUnit(pi,x=>x.loc===bf,"冰谷弓箭手：選擇此處一名單位本回合戰力-1");
     if(t)await tempMight(pi,t,-1)}
    if(u.cardId==="unl056"){const t=await chooseUnit(pi,x=>x.owner===pi&&x.loc===bf&&x.uid!==u.uid,"悠咪・魔法靈貓：讓你在此處的另一名單位本回合戰力+3並獲得坦克");
     if(t){await tempMight(pi,t,3);t.tempTank=true}}
    if(u.cardId==="unl079"&&canPay(P(pi),1,0,"any")&&
     await askYes(pi,"黛安娜・皎月化身","付1能量預知1，展示牌堆頂法術可抽取？",true)){
-    pay(P(pi),1,0,"any");await predict(pi,1);
+    await pay(P(pi),1,0,"any");await predict(pi,1);
     const top=P(pi).mainDeck[P(pi).mainDeck.length-1];
     if(top&&CARDS[top].type==="spell"){P(pi).mainDeck.pop();P(pi).hand.push(top);
      log(`展示並抽取法術「${CARDS[top].zh}」。`)}}
@@ -4816,7 +4862,7 @@ async function attackDefendTriggers(attacker,bf){const defender=opp(attacker);
     if(t)await killUnit(t,"亞塔坎")}
    if(u.cardId==="unl137"&&ctx==="atk"&&canPay(P(pi),1,0,"any")&&
     await askYes(pi,"陰險普羅","付1能量將此處敵方單位移動回基地？",true)){
-    pay(P(pi),1,0,"any");
+    await pay(P(pi),1,0,"any");
     const t=await chooseUnit(pi,x=>x.owner!==pi&&x.loc===bf,"陰險普羅：揀敵方單位回基地");
     if(t)await moveUnitTo(pi,t,"base",{noShowdown:true})}
    if(u.cardId==="unl119"&&ctx==="atk"&&P(pi).xp>=3&&
@@ -4833,7 +4879,7 @@ async function attackDefendTriggers(attacker,bf){const defender=opp(attacker);
     case "ogn107":if(ctx==="atk"&&canPay(P(pi),0,1,"Mind")){
       const hid=P(pi).hand.filter(id=>CARDS[id].timing.includes("hidden"));
       if(hid.length&&await askYes(pi,"艾娃・成就者","付心智符能免費打出暗藏牌到此處？")){
-       pay(P(pi),0,1,"Mind");const id=await chooseCardId(pi,hid,"揀暗藏牌打出");
+       await pay(P(pi),0,1,"Mind");const id=await chooseCardId(pi,hid,"揀暗藏牌打出");
        if(id){P(pi).hand.splice(P(pi).hand.indexOf(id),1);
         await playFromZone(pi,id,{freeEnergy:true,freePower:true,loc:bf,fromZone:"hand"})}}}break;
     case "ogn119":{const t=await chooseUnit(pi,x=>x.owner!==pi&&x.loc===bf,"阿璃・好奇：令此處敵方單位戰力-2");
@@ -4851,7 +4897,7 @@ async function attackDefendTriggers(attacker,bf){const defender=opp(attacker);
        else if(dom==="Order"){const t=await chooseUnit(pi,x=>x.owner!==pi,"逆命（秩序）：暈眩敵方單位");if(t)await stunUnit(t,pi)}}}
       break;
     case "sfd020":if(canPay(P(pi),0,1,"Fury")&&await askYes(pi,"達瑞文・征服者","付狂怒符能，戰力+2？")){
-      pay(P(pi),0,1,"Fury");await tempMight(pi,u,2)}break;
+      await pay(P(pi),0,1,"Fury");await tempMight(pi,u,2)}break;
     case "sfd024":if(ctx==="atk"){const ids=P(pi).hand.filter(id=>isEquipment(CARDS[id])&&CARDS[id].energy<=2);
       if(ids.length&&await askYes(pi,"芮兒・磁力","免費打出2費內裝備並裝備到芮兒？")){
        const id=await chooseCardId(pi,ids,"揀裝備打出");
@@ -4889,7 +4935,7 @@ async function attachGear(pi,g,u,free){const p=P(pi),card=CARDS[g.cardId];
    if(!t)return false;
    if(!await killUnit(t,"破敗王者之刃費用")){
     log(`破敗王者之刃：「${unitName(t)}」無被消滅（死亡被防止或被替代），裝備費用未付，唔裝備。`);return false}}
-  pay(p,ecost,pw,cost[1]);
+  await pay(p,ecost,pw,cost[1]);
   if(g.cardId==="unl158"){p.xp-=1;log("傳家寶裝備費用：付1經驗。")}
   if(g.cardId==="sfd150"){p.trash.splice(0,2);log("最後儀式裝備費用：回收棄牌區2張。");await onRecycle(pi,2)}}
  detachGear(g);
@@ -4906,7 +4952,7 @@ async function attachGear(pi,g,u,free){const p=P(pi),card=CARDS[g.cardId];
    else if(pick==="channel")channel(p,1,true);
    else{const t=await chooseUnit(pi,x=>x.owner===pi,"亞菲利歐：增益友方單位");if(t)await buffUnit(t)}}}
  if(u.cardId==="sfd119"&&canPay(p,1,0,"any")&&await askYes(pi,"賈克斯・不屈","付1能量抽1張？")){
-  pay(p,1,0,"any");drawCard(p)}
+  await pay(p,1,0,"any");drawCard(p)}
  render();return true}
 const FULL_ACT={
  ogs014:{label:"休眠：反應—產生2法術能量",unit:true,can:(pi,u)=>u.ready,
@@ -4927,7 +4973,7 @@ const FULL_ACT={
  ogn098:{label:"休眠：產生1能量",can:(pi,g)=>g.ready,
   run:async pi=>{P(pi).energyPool++;log("能量導管產生1能量。")}},
  ogn099:{label:"回收棄牌3+1能量+休眠：抽1",can:(pi,g)=>g.ready&&P(pi).trash.length>=3&&canPay(P(pi),1,0,"any"),
-  run:async pi=>{const p=P(pi);pay(p,1,0,"any");p.trash.splice(0,3).forEach(id=>p.mainDeck.unshift(id));
+  run:async pi=>{const p=P(pi);await pay(p,1,0,"any");p.trash.splice(0,3).forEach(id=>p.mainDeck.unshift(id));
    await onRecycle(pi);drawCard(p)}},
  ogn113:{label:"消滅友方單位/裝備+休眠：產生2符能",unit:true,can:(pi,u)=>u.ready&&(P(pi).units.length>1||P(pi).gear.length>0),
   run:async(pi,u)=>{const useGear=P(pi).gear.length&&await askYes(pi,"馬爾札哈","消滅一件裝備？（否＝友方單位）",false);
@@ -4947,11 +4993,11 @@ const FULL_ACT={
      P(pi).hand.push(h.id);log("暗藏牌返回手牌。")}}
    else{const t=await chooseUnit(pi,u=>u.owner===pi,"奇蹟包裹：揀單位");if(t)await bounceUnit(t)}}},
  ogn184:{label:"1能量+休眠：戰場單位回基地",can:(pi,g)=>g.ready&&canPay(P(pi),1,0,"any"),
-  run:async pi=>{pay(P(pi),1,0,"any");
+  run:async pi=>{await pay(P(pi),1,0,"any");
    const t=await chooseUnit(pi,u=>u.owner===pi&&typeof u.loc==="number","海妖號：移動戰場友方單位回基地");
    if(t)await moveUnitTo(pi,t,"base")}},
  ogn186:{label:"渾沌符能+休眠：消滅自己",can:(pi,g)=>g.ready&&canPay(P(pi),0,1,"Chaos"),
-  run:async(pi,g)=>{pay(P(pi),0,1,"Chaos");await killGear(pi,g,"寶藏庫")}},
+  run:async(pi,g)=>{await pay(P(pi),0,1,"Chaos");await killGear(pi,g,"寶藏庫")}},
  ogn212:{label:"消滅自己：回收棄牌最多4張",can:()=>true,gearNoExhaust:true,
   run:async(pi,g)=>{await killGear(pi,g,"未來鍛造廠");let recycled=0;
    for(let i=0;i<4;i++){const all=[...P(0).trash.map(id=>({q:0,id})),...P(1).trash.map(id=>({q:1,id}))];
@@ -4961,7 +5007,7 @@ const FULL_ACT={
     P(src.q).trash.splice(P(src.q).trash.indexOf(id),1);P(src.q).mainDeck.unshift(id);recycled++}
    await onRecycle(pi,recycled)}},
  ogn242:{label:"1能量秩序符能+休眠：獻祭換單位",can:(pi,g)=>g.ready&&canPay(P(pi),1,1,"Order")&&P(pi).units.length>0,
-  run:async pi=>{pay(P(pi),1,1,"Order");
+  run:async pi=>{await pay(P(pi),1,1,"Order");
    const t=await chooseUnit(pi,u=>u.owner===pi,"誘餌鉤：消滅友方單位");if(!t)return;
    const cap=might(t)+1;const killed=await killUnit(t,"誘餌鉤");
    if(!killed){log(`誘餌鉤：「${unitName(t)}」無被消滅（死亡被防止或被替代），唔展示牌堆頂、唔打出單位。`);return}
@@ -4973,14 +5019,14 @@ const FULL_ACT={
    recycleToBottom(pi,ids.filter(id=>id!==pick));await onRecycle(pi,ids.filter(id=>id!==pick).length);
    if(pick){p.banished.push(pick);await playFromZone(pi,pick,{freeEnergy:true,freePower:true,fromZone:"banish"})}}},
  sfd019:{label:"1能量狂怒符能+回收單位+休眠：機甲衍生物",can:(pi,g)=>g.ready&&canPay(P(pi),1,1,"Fury")&&P(pi).trash.some(id=>CARDS[id]&&CARDS[id].type==="unit"),
-  run:async pi=>{pay(P(pi),1,1,"Fury");const p=P(pi);
+  run:async pi=>{await pay(P(pi),1,1,"Fury");const p=P(pi);
    const id=p.trash.find(id=>CARDS[id].type==="unit");
    p.trash.splice(p.trash.indexOf(id),1);p.mainDeck.unshift(id);await onRecycle(pi);
    spawnToken(pi,"mech","base")}},
  sfd046:{label:"1能量止靜符能+休眠+消滅自己：抽1",can:(pi,g)=>g.ready&&canPay(P(pi),1,1,"Calm"),
-  run:async(pi,g)=>{pay(P(pi),1,1,"Calm");await killGear(pi,g,"普羅點心");drawCard(P(pi))}},
+  run:async(pi,g)=>{await pay(P(pi),1,1,"Calm");await killGear(pi,g,"普羅點心");drawCard(P(pi))}},
  sfd050:{label:"止靜符能：與友方單位交換位置",unit:true,can:(pi,u)=>canPay(P(pi),0,1,"Calm")&&!u.azirUsedTurn,
-  run:async(pi,u)=>{pay(P(pi),0,1,"Calm");u.azirUsedTurn=true;
+  run:async(pi,u)=>{await pay(P(pi),0,1,"Calm");u.azirUsedTurn=true;
    const t=await chooseUnit(pi,x=>x.owner===pi&&x.uid!==u.uid,"阿祈爾・飛昇者：揀友方單位交換位置");if(!t)return;
    const a=u.loc;u.loc=t.loc;t.loc=a;log(`阿祈爾與「${unitName(t)}」交換位置。`);updateControl();
    const g=P(pi).gear.find(g=>g.attached===t.uid);
@@ -4988,20 +5034,20 @@ const FULL_ACT={
    if(typeof u.loc==="number"&&bfUnits(u.loc,opp(pi)).length)await showdown(pi,u.loc);
    else await flushPendingConquers()}},
  sfd078:{label:"任意符能+休眠：下一法術獲得重複",can:(pi,g)=>g.ready&&canPay(P(pi),0,1,"any"),
-  run:async pi=>{pay(P(pi),0,1,"any");P(pi).tempRepeatNext=true;log("時間傳送門：下一法術獲得重複（等同費用）。")}},
+  run:async pi=>{await pay(P(pi),0,1,"any");P(pi).tempRepeatNext=true;log("時間傳送門：下一法術獲得重複（等同費用）。")}},
  sfd082:{label:"心智符能：移動回基地",unit:true,can:pi=>canPay(P(pi),0,1,"Mind"),
-  run:async(pi,u)=>{pay(P(pi),0,1,"Mind");await moveUnitTo(pi,u,"base")}},
+  run:async(pi,u)=>{await pay(P(pi),0,1,"Mind");await moveUnitTo(pi,u,"base")}},
  sfd083:{label:"休眠：付符能產生能量",can:(pi,g)=>g.ready,
   run:async pi=>{const max=powerSources(P(pi),"any");
    let n=P(pi).isAI?0:Number(await askP(pi,`<h3>海克斯異常</h3><p>付幾多任意符能換能量？</p><div class="acts">${Array.from({length:max+1},(_,i)=>`<button onclick="answer(${i})">${i}</button>`).join("")}</div>`));
-   if(n>0){pay(P(pi),0,n,"any");P(pi).energyPool+=n}}},
+   if(n>0){await pay(P(pi),0,n,"any");P(pi).energyPool+=n}}},
  sfd088:{label:"異能：抽牌／得分",unit:true,can:(pi,u)=>typeof u.loc==="number",
   run:async(pi,u)=>{const scoreMode=canPay(P(pi),4,4,"Mind")&&u.ready&&
     await askYes(pi,"睿娜妲・幕後主腦","用4能量4心智符能+休眠得分？（否＝1能量心智符能抽1）",P(pi).score>=6);
-   if(scoreMode){pay(P(pi),4,4,"Mind");u.ready=false;gainPoint(pi,"睿娜妲得分")}
-   else if(canPay(P(pi),1,1,"Mind")){pay(P(pi),1,1,"Mind");drawCard(P(pi))}}},
+   if(scoreMode){await pay(P(pi),4,4,"Mind");u.ready=false;gainPoint(pi,"睿娜妲得分")}
+   else if(canPay(P(pi),1,1,"Mind")){await pay(P(pi),1,1,"Mind");drawCard(P(pi))}}},
  sfd090:{label:"3能量心智符能+放逐：打出被放逐單位",can:(pi,g)=>!g.attached&&canPay(P(pi),3,1,"Mind"),
-  run:async(pi,g)=>{pay(P(pi),3,1,"Mind");
+  run:async(pi,g)=>{await pay(P(pi),3,1,"Mind");
    P(pi).gear.splice(P(pi).gear.indexOf(g),1);P(pi).banished.push(g.cardId);
    const units=P(pi).banished.filter(id=>CARDS[id]&&CARDS[id].type==="unit");
    for(const id of units){P(pi).banished.splice(P(pi).banished.indexOf(id),1);
@@ -5010,7 +5056,7 @@ const FULL_ACT={
  sfd117:{label:"休眠：付能量產生符能",can:(pi,g)=>g.ready,
   run:async pi=>{const max=readyRunes(P(pi))+(P(pi).energyPool||0);
    let n=P(pi).isAI?0:Number(await askP(pi,`<h3>遠古巨石陣</h3><p>付幾多能量換任意符能？</p><div class="acts">${Array.from({length:max+1},(_,i)=>`<button onclick="answer(${i})">${i}</button>`).join("")}</div>`));
-   if(n>0){pay(P(pi),n,0,"any");P(pi).powerPool.any=(P(pi).powerPool.any||0)+n}}},
+   if(n>0){await pay(P(pi),n,0,"any");P(pi).powerPool.any=(P(pi).powerPool.any||0)+n}}},
  sfd168:{label:"休眠：三名侍從衍生物",can:(pi,g)=>g.ready,
   run:async pi=>{for(let i=0;i<3;i++){let loc="base";
     if(!P(pi).isAI){const v=await askP(pi,`<h3>先鋒軍械庫（${i+1}/3）</h3><div class="acts"><button onclick="answer('base')">基地</button><button onclick="answer(0)">${BFS[G.bfs[0].id].zh}</button><button onclick="answer(1)">${BFS[G.bfs[1].id].zh}</button></div>`);
@@ -5022,7 +5068,7 @@ const FULL_ACT={
 async function repeatAsk(pi,e,pw,dom,label){const p=P(pi);
  if(!canPay(p,e,pw,dom))return false;
  if(!await askYes(pi,label||"重複",`付 ${e} 能量${pw?"＋"+pw+"符能":""}重複此法術效果？`,true))return false;
- pay(p,e,pw,dom);return true}
+ await pay(p,e,pw,dom);return true}
 async function ivernLook(pi,self){const p=P(pi);const ids=await lookTop(pi,3);
  const units=ids.filter(id=>CARDS[id].type==="unit");
  let pick=null;
@@ -5136,7 +5182,7 @@ Object.assign(FULL_SPELL,{
    if(await dealDamage(t,2+dealt,caster,true,{fromSpell:true}))dealt++;
    if(!canPay(P(owner),0,1,"any"))break;
    if(!await askYes(owner,"曼舞手雷","支付任意符能，再次打出曼舞手雷？（傷害按本回合已造成次數增加）",owner!==caster))break;
-   pay(P(owner),0,1,"any");caster=owner;log("曼舞手雷被再次打出。")}},
+   await pay(P(owner),0,1,"any");caster=owner;log("曼舞手雷被再次打出。")}},
  unl031:async pi=>{const t=await chooseUnit(pi,x=>true,"實戰經驗：讓一名單位本回合戰力增加",{spell:true});
   if(t)await tempMight(pi,t,P(pi).xp>=6?3:1)},
  unl032:async pi=>{let again=true;
@@ -5286,7 +5332,7 @@ Object.assign(FULL_SPELL,{
    if(p.isAI)m=avail.find(x=>x.k==="bf")||avail[0];
    else{const k=await askP(pi,`<h3>華麗謝幕</h3><p class="mut">${first?"揀一個模式":"可付重複費用再揀未用模式"}</p><div class="acts">${avail.map(x=>`<button onclick="answer('${x.k}')">${x.label}${first?"":`（重複 ${x.e}能量${x.pw?"+"+x.pw+"符能":""}）`}</button>`).join("")}${first?"":'<button onclick="answer(null)">唔再重複</button>'}</div>`);
     if(!k)break;m=modes.find(x=>x.k===k)}
-   if(!first)pay(p,m.e,m.pw,m.dom);
+   if(!first)await pay(p,m.e,m.pw,m.dom);
    used.add(m.k);first=false;await m.run()}},
  unl184:async pi=>{const t=await chooseUnit(pi,x=>x.owner===pi,"血性獵殺：放逐友方單位",{spell:true});
   if(!t||t.token)return;const id=t.cardId,owner=t.owner;
@@ -5376,11 +5422,11 @@ Object.assign(FULL_ACT,{
    if(t)await tempMight(pi,t,3)}},
  unl011:{label:"（被動）對決打出單位可休眠抽1",can:()=>false,run:async()=>{}},
  unl026:{label:"狂怒符能+休眠：對單位3傷",unit:true,can:(pi,u)=>u.ready&&typeof u.loc==="number"&&canPay(P(pi),0,1,"Fury"),
-  run:async(pi,u)=>{pay(P(pi),0,1,"Fury");u.ready=false;
+  run:async(pi,u)=>{await pay(P(pi),0,1,"Fury");u.ready=false;
    const t=await chooseUnit(pi,x=>true,"齊勒斯：對一名單位造成3傷");
    if(t)await dealDamage(t,3,pi,true)}},
  unl030:{label:"2能量+狂怒符能：本回合戰力翻倍",unit:true,can:(pi,u)=>canPay(P(pi),2,1,"Fury"),
-  run:async(pi,u)=>{pay(P(pi),2,1,"Fury");u.temp=(u.temp||0)+might(u);
+  run:async(pi,u)=>{await pay(P(pi),2,1,"Fury");u.temp=(u.temp||0)+might(u);
    log(`菲艾・火爆鐵拳戰力翻倍（現 ${might(u)}）。`)}},
  unl045:{label:"休眠友方單位+此裝備：移動另一單位",can:(pi,g)=>g.ready&&P(pi).units.length>=2,
   run:async(pi,g)=>{const a=await chooseUnit(pi,x=>x.owner===pi&&x.ready,"路標：休眠友方單位");
@@ -5409,7 +5455,7 @@ Object.assign(FULL_ACT,{
    for(const t of P(pi).units.filter(x=>x.loc===u.loc))t.tempGanking=true;
    log("巨牙海獸：你在此處的單位本回合獲得遊走。")}},
  unl136:{label:"消滅自己+1能量+休眠：預知2抽1+1經驗",can:(pi,g)=>g.ready&&canPay(P(pi),1,0,"any"),
-  run:async(pi,g)=>{pay(P(pi),1,0,"any");await killGear(pi,g,"占卜之花");
+  run:async(pi,g)=>{await pay(P(pi),1,0,"any");await killGear(pi,g,"占卜之花");
    await predict(pi,2);drawCard(P(pi));gainXP(pi,1)}},
  unl138:{label:"休眠：標籤單位戰力-2",can:(pi,g)=>g.ready&&!!g.namedTag,
   run:async(pi,g)=>{g.ready=false;
@@ -5419,7 +5465,7 @@ Object.assign(FULL_ACT,{
    [0,1,2].some(i=>G.bfs[i]&&G.bfs[i].controller===opp(pi)&&might(u)>bfUnits(i,opp(pi)).reduce((s,x)=>s+might(x),0)),
   run:async(pi,u)=>{const opts=[0,1,2].filter(i=>G.bfs[i]&&G.bfs[i].controller===opp(pi)&&
     might(u)>bfUnits(i,opp(pi)).reduce((s,x)=>s+might(x),0));
-   if(!opts.length)return;pay(P(pi),0,1,"Chaos");
+   if(!opts.length)return;await pay(P(pi),0,1,"Chaos");
    const bf=opts.length===1?opts[0]:await chooseBFIdx(pi,"馬杜利：移動到邊個戰場",i=>opts.includes(i));
    if(bf!==null)await moveUnitTo(pi,u,bf)}},
  unl148:{label:"休眠：打出以此方式放逐的單位（支付費用）",can:(pi,g)=>g.ready&&(g.banishedUnits||[]).length>0,
@@ -5439,7 +5485,7 @@ Object.assign(FULL_ACT,{
  unl162:{label:"消耗2經驗：給予自己增益",unit:true,can:(pi,u)=>P(pi).xp>=2&&u.buffs===0,
   run:async(pi,u)=>{P(pi).xp-=2;await buffUnit(u)}},
  unl194:{label:"行動—1能量+任意符能，休眠：暈眩進攻此處的敵方單位",unit:true,can:(pi,u)=>u.ready&&typeof u.loc==="number"&&canPay(P(pi),1,1,"any"),
-  run:async(pi,u)=>{pay(P(pi),1,1,"any");u.ready=false;
+  run:async(pi,u)=>{await pay(P(pi),1,1,"any");u.ready=false;
    const t=await chooseUnit(pi,x=>x.owner!==pi&&sameLocation(x,u),"黑影：暈眩一名進攻此處的敵方單位");
    if(t)await stunUnit(t,pi)}},
  unl160:{label:"休眠：打出兩名戰鷹（須位於戰場）",unit:true,can:(pi,u)=>u.ready&&typeof u.loc==="number",
@@ -5455,14 +5501,14 @@ async function battlefieldConquer(pi,bf){const p=P(pi),id=G.bfs[bf].id;
     await onRecycle(pi,recycled);break}
   case "sfdbf207":if(canPay(p,1,0,"any")&&bfUnits(bf,pi).length&&
     await askYes(pi,"神皇座台","付1能量將此處單位回手，打出沙兵？",false)){
-    pay(p,1,0,"any");const t=await chooseUnit(pi,u=>u.owner===pi&&u.loc===bf,"神皇座台：揀單位回手");
+    await pay(p,1,0,"any");const t=await chooseUnit(pi,u=>u.owner===pi&&u.loc===bf,"神皇座台：揀單位回手");
     if(t&&await bounceUnit(t))spawnToken(pi,"sand",bf)}break;
   case "sfdbf210":if(canPay(p,1,0,"any")&&!p.legendReady&&await askYes(pi,"傳奇殿堂","付1能量活躍傳奇？")){
-    pay(p,1,0,"any");p.legendReady=true}break;
+    await pay(p,1,0,"any");p.legendReady=true}break;
   case "sfdbf217":{const n=[0,1].filter(i=>i!==bf&&G.bfs[i].controller===pi).length;
     for(let i=0;i<n;i++)drawCard(p);if(n)log(`力量寶座：抽${n}張。`);break}
   case "sfdbf218":if(bfUnits(bf,pi).some(isMighty)&&canPay(p,1,0,"any")&&
-    await askYes(pi,"沉沒神殿","付1能量抽1張？")){pay(p,1,0,"any");drawCard(p)}break;
+    await askYes(pi,"沉沒神殿","付1能量抽1張？")){await pay(p,1,0,"any");drawCard(p)}break;
   case "unlbf217":if(excessAt(pi,bf)>=3){spawnToken(pi,"bird",bf);
     log("哨兵崗哨過量征服，打出戰鷹衍生物。")}break;
   case "sfdbf221":{const g=p.gear.find(g=>!g.ready);
@@ -5478,7 +5524,7 @@ async function battlefieldHold(pi,bf){const p=P(pi),id=G.bfs[bf].id;
      log("聖塚：指定英雄返回英雄區。")}}break;
   case "ognbf283":{const t=await chooseUnit(pi,u=>u.loc===bf,"那歐格鬥場：增益此處單位");if(t)await buffUnit(t);break}
   case "sfdbf214":if(canPay(p,0,4,"any")&&await askYes(pi,"能量核心","付4任意符能得分？",p.score>=6)){
-    pay(p,0,4,"any");gainPoint(pi,"能量核心",bf)}break;
+    await pay(p,0,4,"any");gainPoint(pi,"能量核心",bf)}break;
   case "sfdbf219":channel(P(0),1,true);channel(P(1),1,true);log("摺紙魔樹：雙方休眠導引1符文。");break;
   case "unlbf207":{const t=await chooseUnit(pi,u=>u.loc===bf,"業餘排練廳：可將戰場上一名單位移動到其基地（取消唔用）");
     if(t)await moveUnitTo(pi,t,"base",{noShowdown:true});break}
@@ -5552,7 +5598,7 @@ async function prepareScopedSpell(pi,card,opts){
   const energy=G.bfs.some(b=>b.id==="sfdbf211"&&b.controller===pi)?0:1;
   const prior=p._payPurpose;p._payPurpose="spell";
   try{if(canPay(p,energy,1,"Mind")&&(p.isAI?(difficulty==="hard"&&Math.random()<.5):await askYes(pi,"風箱吐息・重複",`額外支付 ${energy} 能量＋1 心智符能，再選一組最多3個同位置目標？`,false))){
-    pay(p,energy,1,"Mind");extra=energy;batches.push(await selectScopedTargets(pi,kind))
+    await pay(p,energy,1,"Mind");extra=energy;batches.push(await selectScopedTargets(pi,kind))
   }}finally{p._payPurpose=prior}
  }
  return {scopedTargets:batches,extra}
@@ -5590,7 +5636,7 @@ async function castSpell(pi,cardId,opts){opts=opts||{};const p=P(pi),card=CARDS[
  else p.trash.push(cardId);
  if(p._deathBelowReplay){p._deathBelowReplay=false;
   if(canPay(p,0,1,"any")&&await askYes(pi,"汪洋死域","付任意符能由棄牌區再打出汪洋死域？",true)){
-   pay(p,0,1,"any");const i=p.trash.lastIndexOf(cardId);
+   await pay(p,0,1,"any");const i=p.trash.lastIndexOf(cardId);
    if(i>=0){p.trash.splice(i,1);p.playedThisTurn++;
     await castSpell(pi,cardId,{spentEnergy:0})}}}
  if(G.combat&&p.units.some(u=>hasFx(u,"syndra")&&u.loc===G.combat.bf)&&
@@ -5721,7 +5767,7 @@ async function resolveCounter(pi,card,choice,fromHidden){const oi=opp(pi),o=P(oi
  if(fromHidden){const arr=hiddenIds(o,fromHidden.bf).filter(x=>x!==choice);
   if(arr.length)o.hidden[fromHidden.bf]=arr;else delete o.hidden[fromHidden.bf];
   log(`${whoOf(o)}翻開暗藏「${cc.zh}」反制（免費）。`)}
- else{o.hand.splice(o.hand.indexOf(choice),1);pay(o,cardCost(o,cc),cardPowerCost(o,cc),powerDomain(cc));
+ else{o.hand.splice(o.hand.indexOf(choice),1);await pay(o,cardCost(o,cc),cardPowerCost(o,cc),powerDomain(cc));
   log(`${whoOf(o)}以「${cc.zh}」反制。`)}
  if(choice==="unl106")log(`擊退：無效化以「${unitName(unl106Target)}」為目標的敵方法術。`);
  broadcastPlayFx(oi,cc,"spell",null);
@@ -5730,7 +5776,7 @@ async function resolveCounter(pi,card,choice,fromHidden){const oi=opp(pi),o=P(oi
  if(cc.fx.includes("riposte")){const t=bestFriendly(oi);if(t)await tempMight(oi,t,card.energy)}
  if(choice==="sfd136"){
   if(canPay(P(pi),2,0,"any")&&await askYes(pi,"強硬交易","付2能量令法術唔被反制？")){
-   pay(P(pi),2,0,"any");await afterPlayCard(oi,cc);
+   await pay(P(pi),2,0,"any");await afterPlayCard(oi,cc);
    await maybeRepeat(oi,cc,2,0,"any");return false}
   await maybeRepeat(oi,cc,2,0,"any")}
  if(choice==="ogn080"){log("神秘逆轉：奪取法術控制權，以自己名義結算。");
@@ -5756,14 +5802,15 @@ async function resolveCounter(pi,card,choice,fromHidden){const oi=opp(pi),o=P(oi
 function temporarySuppressed(u){
  return typeof u.loc==="number"&&
   P(u.owner).units.some(x=>x.loc===u.loc&&hasFx(x,"leblancEverywhere"))}
-async function temporaryChainWindow(pi,tempUnits,tempGear){
+async function temporaryChainWindow(pi,tempUnits,tempGear,opts={}){
  if(typeof tutorial!=="undefined"&&tutorial)return;
  const names=[...tempUnits.map(u=>"「"+unitName(u)+"」"),
   ...tempGear.map(g=>"裝備「"+CARDS[g.cardId].zh+"」")].join("、");
-  const tried={0:new Set(),1:new Set()};
+  const tried={0:new Set(),1:new Set()},priorFocus=G.focus;
+ const label=opts.label||"瞬息觸發";
 let passes=0,cur=opp(pi),passedBy=null;
-while(passes<2&&!G.over){
-G.focus={kind:"chain",bf:null,holder:cur,passes,passedBy,stack:"瞬息觸發"};
+try{while(passes<2&&!G.over){
+G.focus={kind:"chain",bf:G.combat?.bf??null,holder:cur,passes,passedBy,stack:label};
 render();
 const p=P(cur);
   const reactions=p.isAI?[]:playableReactionSpells(cur,null,tried[cur]);
@@ -5773,8 +5820,8 @@ const p=P(cur);
    <img src="${cardImg(CARDS[id])}" alt="${esc(CARDS[id].zh)}">
    <span class="plabel">${label}<br>${esc(CARDS[id].zh)}・${cardCost(p,CARDS[id])}費${cardPowerCost(p,CARDS[id])?"+"+cardPowerCost(p,CARDS[id])+"符能":""}</span></button>`;
    const choice=await askP(cur,`<div class="focusprompt">
-<div class="fp-head"><span class="fp-who">焦點喺你手</span><h3>瞬息觸發 — 打唔打反應？</h3></div>
-<p class="mut" style="line-height:1.7">${whoOf(P(pi))}起始階段，${names}嘅【瞬息】觸發，計分之前將被消滅。焦點喺你手：你可以打出一張反應法術回應，或者撳「傳遞焦點」唔打；雙方都傳遞先結算瞬息。</p>
+<div class="fp-head"><span class="fp-who">焦點喺你手</span><h3>${label} — 打唔打反應？</h3></div>
+<p class="mut" style="line-height:1.7">${opts.description||`${whoOf(P(pi))}起始階段，${names}嘅【瞬息】觸發，計分之前將被消滅。`} 焦點喺你手：你可以打出反應法術，或者傳遞焦點；雙方都傳遞先結算。</p>
   <div class="pickgrid">
   ${reactions.map(id=>pickBtn("react:"+id,id,"打出反應")).join("")}
   ${hiddenReactions.map(h=>pickBtn("reactHidden:"+h.bf+":"+h.id,h.id,"翻開暗藏反應")).join("")}
@@ -5789,8 +5836,7 @@ passes=0;passedBy=null;cur=opp(cur);continue}
   if(parts[0]==="reactHidden"&&CARDS[parts[2]]){
     await playHidden(cur,Number(parts[1]),parts[2]);
 passes=0;passedBy=null;cur=opp(cur);continue}
-passes++;passedBy=cur;cur=opp(cur)}
-G.focus=null;render()}
+passes++;passedBy=cur;cur=opp(cur)}}finally{G.focus=priorFocus;render()}}
 async function afterPlayCard(pi,card,spentE){const p=P(pi);
  p.units.filter(u=>hasFx(u,"ravenStudent")&&card.type==="spell").forEach(u=>u.temp+=1);
  if(p.playedThisTurn===2)p.units.filter(u=>hasFx(u,"darius")).forEach(u=>{u.temp+=2;u.ready=true;log("達瑞斯因第二張牌戰力+2並活躍。")});
@@ -5817,7 +5863,7 @@ async function afterPlayCard(pi,card,spentE){const p=P(pi);
  if(card.type==="unit"){
   const rose=p.gear.find(g=>g.cardId==="unl109");
   if(rose&&canPay(p,1,0,"any")&&await askYes(pi,"血玫瑰","打出單位：付1能量獲得1經驗？",true)){
-   pay(p,1,0,"any");gainXP(pi,1)}}
+   await pay(p,1,0,"any");gainXP(pi,1)}}
  await flushPendingTriggers();
  if(card.type==="spell"){
   for(let i=0;i<G.bfs.length;i++)if(G.bfs[i].id==="unlbf205"&&bfUnits(i,pi).length){
@@ -5903,7 +5949,7 @@ async function resolveSpellCore(pi,card,opts){opts=opts||{};const p=P(pi),fx=car
  else if(fx.includes("draw2")){drawCard(p);drawCard(p)}
  else if(fx.includes("spriteTokenSpell"))spawnToken(pi,"sprite",p.units.length&&typeof p.units[0].loc==="number"?p.units[0].loc:"base",true);
  else if(fx.includes("production")){spawnToken(pi,"mech","base");drawCard(p)}
- else if(fx.includes("imperial")){p.imperial=true;log("帝王聖旨生效：本回合受傷單位即被消滅。")}
+ else if(fx.includes("imperial")){p.imperial=(Number(p.imperial)||0)+1;log("帝王聖旨生效：本回合任何單位實際受到傷害時，觸發消滅該單位。")}
  else if(fx.includes("facebreaker")){const bf=[0,1].find(i=>bfUnits(i,pi).length&&bfUnits(i,opp(pi)).length);
   if(bf!==undefined){await stunUnit(bfUnits(bf,pi)[0],pi);await stunUnit(bfUnits(bf,opp(pi))[0],pi)}}
  else if(fx.includes("salvage")){const x=await chooseGear(pi,(g,q)=>q===pi,"打撈：消滅友方裝備（取消唔消）");
@@ -5923,7 +5969,7 @@ async function maybeRepeat(pi,card,energy,power,domain){const p=P(pi);
  if([0,1].some(i=>G.bfs[i].id==="sfdbf211"&&G.bfs[i].controller===pi))energy=Math.max(0,energy-1);
  if(!canPay(p,energy,power,domain))return;
  let yes=p.isAI?(difficulty==="hard"&&Math.random()<0.5):await askP(pi,`<h3>重複</h3><p>付 ${energy} 能量${power?" + "+power+" 符能":""} 重複「${card.zh}」效果？</p><div class="acts"><button class="primary" onclick="answer(true)">重複</button><button onclick="answer(false)">唔重複</button></div>`);
- if(yes){pay(p,energy,power,domain);const c2=Object.assign({},card,{fx:card.fx.filter(f=>!f.startsWith("repeat"))});await resolveSpell(pi,c2,{repeat:true})}}
+ if(yes){await pay(p,energy,power,domain);const c2=Object.assign({},card,{fx:card.fx.filter(f=>!f.startsWith("repeat"))});await resolveSpell(pi,c2,{repeat:true})}}
 /* ===== 移動 / 對決 / 戰鬥 / 得分 ===== */
 async function moveUnits(pi,units,dest){const p=P(pi);
  if(!units.length||new Set(units.map(u=>u.uid)).size!==units.length||units.some(u=>u.owner!==pi||!u.ready||!unitByUid(u.uid))||!moveDestsFor(units).includes(dest))return false;
@@ -5932,7 +5978,7 @@ async function moveUnits(pi,units,dest){const p=P(pi);
  if(dest!=="base"&&P(opp(pi)).units.some(u=>hasFx(u,"mageseeker")&&u.loc===dest)){
   const extra=Math.max(0,units.length-1);
   if(extra>0){if(!canPay(p,0,extra,"any")){log(`禁魔者：額外移動單位須付${extra}任意符能，符能不足。`);return false}
-   pay(p,0,extra,"any");log(`禁魔者稅：付${extra}任意符能。`)}}
+   await pay(p,0,extra,"any");log(`禁魔者稅：付${extra}任意符能。`)}}
  if(dest==="base"&&allUnits().some(u=>u.cardId==="sfd014")){log("牛頭人清算者：單位不能移動回基地。");return false}
  if(dest==="base"&&units.some(u=>typeof u.loc==="number"&&G.bfs[u.loc].id==="ognbf295")){
   log("威洛魔巢穴：單位不能由此移動回基地。");return false}
@@ -6070,6 +6116,7 @@ async function combat(attacker,bf){const defender=opp(attacker);
  log(`<b>戰鬥：</b>進攻方總戰力 ${atkTotal}，防守方總戰力 ${defTotal}。雙方同時分配傷害（坦克先、致命先、凱特琳/索拉卡最後）。`);
  const assignA=await assignDamage(attacker,defUnits,atkTotal,"atk");
  const assignD=await assignDamage(defender,atkUnits,defTotal,"def");
+ const decree=imperialSources(),decreeHits=[];
  const excessA=Object.entries(assignA).reduce((s,[uid,amt])=>{const u=unitByUid(Number(uid));
   return s+(u?Math.max(0,amt-Math.max(0,might(u,"def")-u.damage)):0)},0);
  const excessD=Object.entries(assignD).reduce((s,[uid,amt])=>{const u=unitByUid(Number(uid));
@@ -6085,14 +6132,18 @@ async function combat(attacker,bf){const defender=opp(attacker);
    left:atkUnits.map(u=>csFig(u,"atk",csPrev(u)?0:(assignD[u.uid]||0),csDies(u,assignD[u.uid]||0,"atk"))),
    right:defUnits.map(u=>csFig(u,"def",csPrev(u)?0:(assignA[u.uid]||0),csDies(u,assignA[u.uid]||0,"def"))),
    duration:2500,
-   result:csAtkLeft&&!csDefLeft?atkWho+"攻陷"+bfName+"！":csDefLeft&&!csAtkLeft?defWho+"守住"+bfName+"！"
+   result:decree.length?"帝王聖旨仍然生效；戰鬥傷害後結算觸發。":csAtkLeft&&!csDefLeft?atkWho+"攻陷"+bfName+"！":csDefLeft&&!csAtkLeft?defWho+"守住"+bfName+"！"
     :!csAtkLeft&&!csDefLeft?"雙方同歸於盡！":"防守方存活，進攻方撤退"})}
  const prevented=new Set();
  for(const[uid,amt]of[...Object.entries(assignA),...Object.entries(assignD)]){
-  const u=unitByUid(Number(uid));if(!u)continue;
+  const u=unitByUid(Number(uid));if(!u||amt<=0)continue;
   if(u.preventDamage){u.preventDamage=false;prevented.add(u.uid);log(`「${unitName(u)}」防止戰鬥傷害。`);continue}
   if(u.cardId==="ogn189"&&(u.movesThisTurn||0)>=2){prevented.add(u.uid);log("凱隱唔受戰鬥傷害。");continue}
-  u.damage+=amt*(u.doubleDamageTaken?2:1)}
+  const dealt=amt*(u.doubleDamageTaken?2:1);
+  u.damage+=dealt;
+  log(`「${unitName(u)}」受到 ${dealt} 點戰鬥傷害（累計 ${u.damage}/${might(u,u.owner===attacker?"atk":"def")}）。`);
+  if(decree.length&&dealt>0)decreeHits.push(u.uid);
+ }
  [...Object.entries(assignA),...Object.entries(assignD)].forEach(([uid,amt])=>{
  if(amt>0&&!prevented.has(Number(uid)))fxDamageNum(Number(uid),amt)});
  const tie=atkTotal===defTotal;
@@ -6102,6 +6153,18 @@ async function combat(attacker,bf){const defender=opp(attacker);
   if(!prevented.has(u.uid)&&u.damage>0&&(elder||u.damage>=might(u,u.owner===attacker?"atk":"def")))
    await killUnit(u,"戰鬥",{inCombat:true,killerPi:opp(u.owner)})}
  await healAll();
+ // Combat Cleanup recalls surviving attackers if defenders remain. The damage
+ // trigger survives healing/recall and resolves BEFORE final combat result/control.
+ let recalledForDecree=false;
+ if(decreeHits.length){
+  const remainingA=bfUnits(bf,attacker),remainingD=bfUnits(bf,defender);
+  if(remainingA.length&&remainingD.length){
+   recalledForDecree=true;
+   for(const u of remainingA)await recallUnit(u,false);
+   log("防守方仍有單位，存活進攻方在戰鬥清理時召回基地。");
+  }
+  for(const uid of decreeHits)await resolveImperialDamage(uid,decree,true);
+ }
  const aLeft=bfUnits(bf,attacker),dLeft=bfUnits(bf,defender);
  const symbol=P(attacker).gear.some(g=>g.cardId==="ogn227");
  if(tie&&symbol&&aLeft.length&&dLeft.length){
@@ -6122,8 +6185,8 @@ async function combat(attacker,bf){const defender=opp(attacker);
    if(u.cardId==="sfd148"&&!u.wonCombatTurn){u.wonCombatTurn=G.turnNo*2+G.turn;gainPoint(pi,"達瑞文・大膽贏得戰鬥",bf)}}};
  if(aLeft.length&&!dLeft.length)await winCheck(attacker,aLeft);
  if(dLeft.length)await winCheck(defender,dLeft);
- if(!aLeft.length&&dLeft.length)log("進攻方全滅，防守方守住戰場。");
- else if(!aLeft.length&&!dLeft.length)log("雙方同歸於盡，戰場在結算後回復中立，冇人征服得分。");
+ if(!aLeft.length&&dLeft.length)log(recalledForDecree?"防守方守住戰場。":"進攻方全滅，防守方守住戰場。");
+ else if(!aLeft.length&&!dLeft.length)log(recalledForDecree?"戰場在結算後無單位留守，回復中立，冇人征服得分。":"雙方同歸於盡，戰場在結算後回復中立，冇人征服得分。");
  updateControl();await flushPendingConquers({force:true})}
 async function assignDamage(pi,targets,total,ctx){const result={};if(total<=0)return result;
  const lethal=u=>Math.max(1,might(u,ctx==="atk"?"def":"atk")-u.damage);
@@ -6209,7 +6272,7 @@ async function conquerTriggers(pi,bf,realConquer){const p=P(pi);
  if(bfId==="monastery"){const u=p.units.find(x=>x.buffs>0);
   if(u&&await askYes(pi,"希安那修道院","消耗增益抽1張？")){await spendBuff(u);drawCard(p)}}
  if(bfId==="treasure"&&canPay(p,1,0,"any")&&await askYes(pi,"寶藏庫","付1能量打出金幣？")){
-  pay(p,1,0,"any");addGold(pi,1)}
+  await pay(p,1,0,"any");addGold(pi,1)}
  await battlefieldConquer(pi,bf);
  await brushSwapBack(pi,bf);
  if(!G._unl029&&bfUnits(bf,pi).some(u=>u.cardId==="unl029")){
@@ -6340,7 +6403,7 @@ async function playCardFromHandCore(pi,cardId,opts){opts=opts||{};const p=P(pi),
    if(cardId==="sfd160"){const x=await chooseGear(pi,(g,q)=>q===pi,"佐恩龐克：消滅友方裝備作額外費用");
     if(x)await killGear(pi,x.g,"佐恩龐克費用");else paidExtra=false}
    else if(pw2){/* 符能同主費用一併付，流派不同就分開付 */
-    if(dom2&&dom2!==domain&&power>0){pay(p,0,pw2,dom2)}else power+=pw2}}}
+    if(dom2&&dom2!==domain&&power>0){await pay(p,0,pw2,dom2)}else power+=pw2}}}
  let bardExtra=false;
  if(cardId==="sfd079"&&p.legendReady&&await askYes(pi,"巴德・反覆無常","休眠傳奇作額外費用，移動單位到空戰場？",true)){
   bardExtra=true;paidExtra=true}
@@ -6433,7 +6496,7 @@ async function playCardFromHandCore(pi,cardId,opts){opts=opts||{};const p=P(pi),
  if(cardId==="sfd044"){if(!p.gear.length){log("軍團軍需官需要友方裝備回手作費用。");return false}
   const x=await chooseGear(pi,(g,q)=>q===pi,"軍團軍需官：友方裝備返回手牌作費用");
   if(!x)return false;await bounceGear(pi,x.g)}
- pay(p,energy,power,domain);p._payPurpose=null;
+ await pay(p,energy,power,domain);p._payPurpose=null;
  const hi=p.hand.indexOf(cardId);if(hi>=0)p.hand.splice(hi,1);
  p.playedThisTurn++;
  if(card.type==="unit"){let loc=opts.loc;
@@ -6513,8 +6576,8 @@ async function hideCard(pi,cardId,opts){opts=opts||{};const p=P(pi);if(G.over||!
   :p.isAI?controlled[0]:await askP(pi,`<h3>暗藏「${CARDS[cardId].zh}」</h3><p>${free?"本回合暗藏免費":teemoCost?"提摩傳奇：付1能量暗藏":"付任意符能"}，暗藏到你控制的戰場（之後免費以反應打出）。</p><div class="acts">${controlled.map(i=>`<button class="primary" onclick="answer(${i})">${BFS[G.bfs[i].id].zh}</button>`).join("")}<button onclick="answer(null)">取消</button></div>`);
  if(bf===null||bf===undefined)return false;
  bf=Number(bf);if(!controlled.includes(bf))return false;
- if(!free){if(teemoCost&&await askYes(pi,"提摩傳奇","付1能量代替任意符能暗藏？"))pay(p,1,0,"any");
-  else if(normalAffordable)pay(p,0,1,"any");else return false}
+ if(!free){if(teemoCost&&await askYes(pi,"提摩傳奇","付1能量代替任意符能暗藏？"))await pay(p,1,0,"any");
+  else if(normalAffordable)await pay(p,0,1,"any");else return false}
  p.hand.splice(p.hand.indexOf(cardId),1);
  broadcastPlayFx(pi,CARDS[cardId],"hide",bf);
  await fxPlayFlight(pi,CARDS[cardId],{kind:"hide",loc:bf,back:true,fromRect:hideFromRect});
@@ -6529,13 +6592,13 @@ async function legendAbility(pi){const p=P(pi),lid=p.legend.id;
  if(!p.legendReady)return false;
  const done=async()=>{render();await playCutscene({kind:"legend",kindLabel:"傳奇異能",title:p.legend.zh,
   subtitle:(whoOf(p))+"發動傳奇異能",left:[csLegendFig(pi)],right:[],duration:1800,result:p.legend.style});return true};
- if(lid==="viktor"&&canPay(p,1,0,"any")){pay(p,1,0,"any");p.legendReady=false;spawnToken(pi,"recruit","base");return done()}
+ if(lid==="viktor"&&canPay(p,1,0,"any")){await pay(p,1,0,"any");p.legendReady=false;spawnToken(pi,"recruit","base");return done()}
  if(lid==="lee"&&canPay(p,1,0,"any")&&p.units.length){
   const t=await chooseUnit(pi,u=>u.owner===pi,"李星傳奇：增益友方單位");if(!t)return false;
-  pay(p,1,0,"any");p.legendReady=false;await buffUnit(t);return done()}
+  await pay(p,1,0,"any");p.legendReady=false;await buffUnit(t);return done()}
  if(lid==="yasuo"&&canPay(p,2,0,"any")&&p.units.length){
   const t=await chooseUnit(pi,u=>u.owner===pi,"犽宿傳奇：移動友方單位（基地↔戰場）");if(!t)return false;
-  pay(p,2,0,"any");p.legendReady=false;
+  await pay(p,2,0,"any");p.legendReady=false;
   let dest=t.loc==="base"?0:"base";
   if(t.loc==="base"&&!p.isAI)dest=Number(await askP(pi,`<h3>犽宿傳奇</h3><div class="acts"><button onclick="answer(0)">${BFS[G.bfs[0].id].zh}</button><button onclick="answer(1)">${BFS[G.bfs[1].id].zh}</button></div>`));
   await playCutscene({kind:"legend",kindLabel:"傳奇異能",title:p.legend.zh,
@@ -6556,29 +6619,29 @@ async function legendAbility(pi){const p=P(pi),lid=p.legend.id;
   if(!gs.length||!p.units.length)return false;
   const x=await chooseGear(pi,(g,q)=>q===pi&&isEquipment(CARDS[g.cardId]),"賈克斯傳奇：揀裝備裝備到單位");
   if(!x)return false;
-  if(!x.g.attached){if(!canPay(p,1,0,"any"))return false;pay(p,1,0,"any")}
+  if(!x.g.attached){if(!canPay(p,1,0,"any"))return false;await pay(p,1,0,"any")}
   p.legendReady=false;
   const t=await chooseUnit(pi,u=>u.owner===pi,"賈克斯傳奇：裝備到友方單位");
   if(t)await attachGear(pi,x.g,t,true);return done()}
  if(lid==="azir"){if(!p.playedEquipmentThisTurn){log("阿祈爾傳奇需要本回合已打裝備。");return false}
   if(!canPay(p,1,0,"any"))return false;
-  pay(p,1,0,"any");p.legendReady=false;spawnToken(pi,"sand","base");return done()}
+  await pay(p,1,0,"any");p.legendReady=false;spawnToken(pi,"sand","base");return done()}
  if(lid==="teemo"&&canPay(p,1,0,"any")){
   const boardTeemo=p.units.find(u=>CARDS[u.cardId]&&CARDS[u.cardId].tags.includes("Teemo"));
   if(p.championZone&&CARDS[p.championZone].tags.includes("Teemo")){
-   pay(p,1,0,"any");p.legendReady=false;p.hand.push(p.championZone);p.championZone=null;
+   await pay(p,1,0,"any");p.legendReady=false;p.hand.push(p.championZone);p.championZone=null;
    log("提摩傳奇：英雄區提摩返回手牌。");return done()}
-  if(boardTeemo){pay(p,1,0,"any");p.legendReady=false;await bounceUnit(boardTeemo);
+  if(boardTeemo){await pay(p,1,0,"any");p.legendReady=false;await bounceUnit(boardTeemo);
    log("提摩傳奇：場上提摩返回手牌。");return done()}
   return false}
  if(lid==="pyke"&&canPay(p,1,0,"any")){
   const t=await chooseUnit(pi,u=>u.owner===pi&&typeof u.loc==="number","派克傳奇：戰場友方單位回手");
-  if(!t)return false;pay(p,1,0,"any");p.legendReady=false;
+  if(!t)return false;await pay(p,1,0,"any");p.legendReady=false;
   if(await bounceUnit(t))addGold(pi,1);return done()}
  if(lid==="lillia"){const temps=p.units.filter(u=>u.temporary).length;
   const cost=Math.max(0,4-temps);
   if(!canPay(p,cost,0,"any")){log(`莉莉亞傳奇需要${cost}能量。`);return false}
-  pay(p,cost,0,"any");p.legendReady=false;
+  await pay(p,cost,0,"any");p.legendReady=false;
   spawnToken(pi,"sprite","base",true);return done()}
  if(lid==="diana"){if(!G.combat){log("黛安娜傳奇只能喺對決中使用。");return false}
   p.legendReady=false;p.poolShowdown=(p.poolShowdown||0)+1;
@@ -7056,7 +7119,7 @@ window.playUndying=async function(pi){if(onlineGuest()){onlineSend({t:"intent",a
  const p=P(pi);
  if(!p.trash.includes("unl025")||!legionReady(p)||!canPay(p,3,1,"Fury")){
   showToastP(pi,"不死軍團：需要軍團（本回合已打另一張牌）並支付3能量和狂怒符能");return}
- busy=true;try{p.trash.splice(p.trash.indexOf("unl025"),1);pay(p,3,1,"Fury");
+ busy=true;try{p.trash.splice(p.trash.indexOf("unl025"),1);await pay(p,3,1,"Fury");
   p.playedThisTurn++;
   const locOpts=playLocOptions(pi,CARDS.unl025).filter(o=>o.ok);
   const loc=locOpts.length>1?await askP(pi,`<h3>不死軍團打出到邊？</h3><div class="locacts">${locOpts.map(o=>`<button class="primary" onclick="answer('${o.loc}')">打出到${o.label}</button>`).join("")}</div>`):"base";
@@ -7218,7 +7281,7 @@ async function aiTurn(pi){if(typeof tutorial!=="undefined"&&tutorial&&tutorial.a
   if(u.cardId==="ogn111"&&u.ready)await heimerAbility(pi,u)}
  await legendAbility(pi);
  if(p.trash.includes("unl025")&&legionReady(p)&&canPay(p,3,1,"Fury")){
-  p.trash.splice(p.trash.indexOf("unl025"),1);pay(p,3,1,"Fury");
+  p.trash.splice(p.trash.indexOf("unl025"),1);await pay(p,3,1,"Fury");
   p.playedThisTurn++;await playUnit(pi,"unl025","base",{});
   await afterPlayCard(pi,CARDS.unl025);log("AI 軍團：由棄牌區打出不滅軍團。")}
  /* 法術：解場優先，其次其他打得起嘅法術 */
