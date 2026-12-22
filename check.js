@@ -86,3 +86,4 @@ for(let i=0;i<3;i++){
 }
 console.log('PASS preset deck classification: 7 / 9 / 11 cumulative legal presets, both selected decks legal in every format')
 `,{...context,localStorage:{getItem:()=>null,setItem:()=>{}}})
+require('./scripts/check-tutorial.cjs')

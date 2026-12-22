@@ -59,15 +59,19 @@ const area=(loc)=>loc==='base'?{x:portrait?50:53.5,y:portrait?71.5:82,w:portrait
 const at=(a)=>'left:'+a.x+'%;top:'+a.y+'%;width:'+a.w+'%;height:'+a.h+'%';
 const point=(x,y)=>({x:pieces.offsetWidth*x/100+pieces.getBoundingClientRect().left-root.getBoundingClientRect().left,y:pieces.offsetHeight*y/100+pieces.getBoundingClientRect().top-root.getBoundingClientRect().top});
 let previous=null,starting=false;
-function startBattle(){
+let battleOpts=null;
+function startBattle(opts=null){
+ battleOpts=opts;
+ if(opts&&opts.tutorial!=null){const yi=DECKS.findIndex(d=>d.id==='masteryi'),ga=DECKS.findIndex(d=>d.id==='garen');if(yi>=0)me=yi;if(ga>=0)foe=ga}
  const a=record(me),b=record(foe);
- if([a,b].some(d=>!d||validateDeck(d).length||!deckInEnv(d,formatEnv))){notify(tr('請先完成牌組驗證','Complete deck validation first'));return}
+ if(!opts?.tutorial&&opts?.tutorial!==0&&[a,b].some(d=>!d||validateDeck(d).length||!deckInEnv(d,formatEnv))){notify(tr('請先完成牌組驗證','Complete deck validation first'));return}
  window.royalAudio?.battle(true);cancelOpeningHand();resetRuneBurns();++seq;frame?.remove();frame=null;game=previous=null;selected=-1;starting=true;closeSheet();lobby.hidden=true;document.body.classList.add('match');battle.hidden=false;lastSize='';resize();init3D();
  pieces.innerHTML='';hud.innerHTML='<div class="engine-loading"><b>'+tr('準備戰場','Preparing arena')+'</b><small>'+tr('載入原版規則及 AI','Loading original rules and AI')+'</small></div><div class="loading-exit">'+btn(tr('返回','Back'),'leave()')+'</div>';
- let f=document.createElement('iframe');f.className='ruleframe';f.title=tr('規則引擎選擇視窗','Rules engine decisions');f.setAttribute('aria-hidden','true');frame=f;f.src='runtime/index.html?rev=decree10';battle.append(f);
+ let f=document.createElement('iframe');f.className='ruleframe';f.title=tr('規則引擎選擇視窗','Rules engine decisions');f.setAttribute('aria-hidden','true');frame=f;f.src='runtime/index.html?rev=tut1';battle.append(f);
  const token=seq;setTimeout(()=>{if(seq===token&&starting)notify(tr('載入需時，請稍候或返回重試','Loading is taking longer; wait or retry'))},12000);
 }
 function leave(){
+ guideIdx=null;battle.querySelector('.guide-coach')?.remove();
  window.royalAudio?.battle(false);cancelOpeningHand();resetRuneBurns();++seq;starting=false;frame?.remove();frame=null;cancelDrag();closeSheet();game=previous=null;selected=-1;battle.hidden=true;window.royalInput?.('hide');document.body.classList.remove('match','portrait-match');lastSize='';lobby.hidden=false;
  battle.querySelectorAll('.fly,.glowbox,.versusFlash,.battle-banner,.damage-pop').forEach(n=>n.remove());hud.innerHTML=pieces.innerHTML='';go('home')
 }
@@ -75,7 +79,7 @@ window.royalRuntime={
  sound(w,name){if(validFrame(w))window.royalAudio?.play(name)},
  mulligan(w,data){return showOpeningHand(w,data)},
  finishMulligan(w,ids){return finishOpeningHand(w,ids)},
- ready(w){if(!validFrame(w))return;starting=false;w.royalEngine.start({me:record(me),foe:record(foe),env:formatEnv,difficulty:['easy','normal','hard'][diff],name:username,en})},
+ ready(w){if(!validFrame(w))return;starting=false;if(battleOpts&&battleOpts.tutorial!=null)w.royalEngine.startTutorial(battleOpts.tutorial,{env:formatEnv,name:username,en,bypass:!!battleOpts.bypass});else w.royalEngine.start({me:record(me),foe:record(foe),env:formatEnv,difficulty:['easy','normal','hard'][diff],name:username,en})},
  state(w,g){if(!validFrame(w))return;const old=game,rects=new Map([...pieces.querySelectorAll('[data-uid]')].map(n=>[n.dataset.uid,n.getBoundingClientRect()]));collectRuneBurns(old,g);if(g.over&&!old?.over)window.royalAudio?.play(g.winner===0?"victory":"defeat");game=g;if(selected>=g.players[0].hand.length||old&&old.players[0].hand[selected]?.id!==g.players[0].hand[selected]?.id||!g.canAct)selected=-1;paint();sync3DState();animateUnits(old,g,rects);previous=old},
  prompt(w,on){if(!validFrame(w))return;frame.classList.toggle('prompting',on);frame.setAttribute('aria-hidden',String(!on));if(on){cancelDrag();closeSheet()}},
  toast(w,msg){if(validFrame(w))notify(msg)},
@@ -182,6 +186,7 @@ function paint(){
  <div class="action">${btn(tr('資源','Resources'),'resourceMenu()')}${btn(tr('行動','Actions'),'actionMenu()')}${btn(selected>=0||g.selection.length?tr('取消選擇','Cancel'):tr('結束回合','End turn'),selected>=0||g.selection.length?'unpick()':"send('end')",'gold')}</div></div>
  <div class="hand">${fan}</div>${selected>=0?'<div class="guide">'+(spots.length?tr('點選發光位置，或再撳牌查看行動','Tap a glowing zone or tap the card for actions'):tr('再撳查看卡牌／費用','Tap again to inspect'))+'</div>':g.selection.length?'<div class="guide">'+tr('點選發光位置移動','Tap a glowing zone to move')+'</div>':''}`;
  const buttons=hud.querySelectorAll('.action button');buttons[2].disabled=!g.canAct;
+ if(window.guidePaint)guidePaint();
 }
 function fieldTap(i){if(game.selection.length&&game.move.includes(i))return moveAt(i);sheet(title(game.fields[i].id),btn(tr('戰場效果','Battlefield effect'),`closeSheet();zoom('${game.fields[i].id}')`)+btn(tr('對方單位','Opponent units'),`zoneMenu(1,${i})`)+btn(tr('我方單位','My units'),`zoneMenu(0,${i})`))}
 function dropAt(loc){if(selected<0)return;let i=selected,c=game.players[0].hand[i],opts=c.choices.filter(o=>String(o.loc)===String(loc));if(opts.length===1)playChoice(i,opts[0].choice);else if(opts.length>1)handMenu(i)}
