@@ -1,0 +1,16 @@
+const fs=require('fs'),vm=require('vm');
+const source=fs.readFileSync(process.argv[2]+'/index.html','utf8');
+const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const part=section('const DOM={','/* ===== 官方禁卡表');
+const rules=section('let formatEnv="set3";','function envSegHtml(')+section('function validateDeck(d){','/* ===== 教學模式')+section('function setName(s){','\n',);
+const count='function deckCount(d){return Object.values(d.cards).reduce((a,b)=>a+b,0)}\n';
+const ctx={};vm.createContext(ctx);
+vm.runInContext(part+'\n'+section('const ATLAS_CODES=','const CARD_PLACEHOLDER=')+'\nthis.payload={CARDS,LEGENDS,BFS,codes:ATLAS_CODES,landscape:[...ATLAS_LANDSCAPE]};',ctx);
+const {CARDS,LEGENDS,BFS,codes,landscape}=ctx.payload;
+const map={};
+for(const [id,c] of Object.entries(CARDS)) map[id]=c.code.toLowerCase();
+for(const [id,c] of Object.entries(BFS)) map[id]=c.code.toLowerCase();
+for(const [id,c] of Object.entries(LEGENDS)) map['l-'+id]=c.code.toLowerCase();
+const missing=Object.entries(map).filter(([k,c])=>!codes.includes(c));console.log(Object.keys(CARDS).length,Object.keys(LEGENDS).length,Object.keys(BFS).length,'missing atlas entries',missing);
+fs.writeFileSync('/tmp/royal-catalog-art.json',JSON.stringify({map,codes,landscape}));
+fs.writeFileSync('dist/catalog.js','// v1.3 beta catalog and validation copied from the original project.\n'+part+'\n'+count+rules+'\n'+section('function newDeckId(){','function deckNeedsSet3(')+'\nfor (const [k,c] of Object.entries(CARDS)) if(!DB[k]) DB[k]={...c,cost:c.energy};\nfor (const [k,c] of Object.entries(BFS)) if(!DB[k]) DB[k]={...c,type:"field"};\nfor (const [k,c] of Object.entries(LEGENDS)) DB["l-"+k]={...c,type:"legend"};\n');
