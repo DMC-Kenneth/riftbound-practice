@@ -21,16 +21,50 @@ function syncCustom(){
   DECKS.push({...l,id:d.id,legendId:d.legend,name:d.name,level:ENV_ORDER.indexOf(deckMinEnv(d))+1,hero:d.champion,list:d.cards,fields:d.bfs,runes:d.runes,side:d.side,custom:true})
  }
 }
+function deckPayload(){return JSON.stringify({v:1,env:formatEnv,decks:myDecks,savedAt:Date.now()})}
+function idbDecks(mode,value){
+ return new Promise(resolve=>{
+  if(typeof indexedDB==='undefined')return resolve(null)
+  let done=false;const finish=r=>{if(!done){done=true;resolve(r)}}
+  try{
+   const req=indexedDB.open('arcane-royal',1)
+   req.onupgradeneeded=()=>{try{req.result.createObjectStore('kv')}catch(e){}}
+   req.onerror=req.onblocked=()=>finish(null)
+   req.onsuccess=()=>{const db=req.result;try{
+     const store=db.transaction('kv',mode).objectStore('kv')
+     const op=mode==='readwrite'?store.put(value,PREVIEW_STORE):store.get(PREVIEW_STORE)
+     op.onsuccess=()=>{finish(op.result??null);db.close()}
+     op.onerror=()=>{finish(null);db.close()}
+    }catch(e){finish(null);db.close()}}
+  }catch(e){finish(null)}
+ })
+}
+async function restoreDecksFromIDB(){
+ const raw=await idbDecks('readonly');if(!raw)return
+ try{
+  const parsed=typeof raw==='string'?JSON.parse(raw):raw
+  const ids=new Set(myDecks.map(d=>d.id));let added=0
+  for(const d of (parsed?.decks||[]).map(sanitizeDeck).filter(Boolean))
+   if(!ids.has(d.id)){ids.add(d.id);myDecks.push(d);added++}
+  if(added){persistCustom();if(typeof render==='function')render()}
+ }catch(e){}
+}
 function readCustom(){
+ let hadLocal=false
  try{
   const raw=JSON.parse(localStorage.getItem(PREVIEW_STORE)||'null')
-  if(raw?.decks)myDecks=raw.decks.map(sanitizeDeck).filter(Boolean)
+  if(raw?.decks){myDecks=raw.decks.map(sanitizeDeck).filter(Boolean);hadLocal=true}
  }catch(e){storageOK=false}
  syncCustom()
+ // Mirror existing decks to IndexedDB; restore from it if localStorage was cleared/evicted.
+ if(hadLocal)idbDecks('readwrite',deckPayload());else restoreDecksFromIDB()
+ try{navigator.storage?.persist?.()}catch(e){}
 }
 function persistCustom(){
- try{localStorage.setItem(PREVIEW_STORE,JSON.stringify({v:1,env:formatEnv,decks:myDecks,savedAt:Date.now()}));storageOK=true}
+ const payload=deckPayload()
+ try{localStorage.setItem(PREVIEW_STORE,payload);storageOK=true}
  catch(e){storageOK=false}
+ idbDecks('readwrite',payload)
  syncCustom()
 }
 function deckTile(i){
