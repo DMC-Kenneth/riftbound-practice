@@ -62,7 +62,7 @@ let previous=null,starting=false;
 function startBattle(){
  const a=record(me),b=record(foe);
  if([a,b].some(d=>!d||validateDeck(d).length||!deckInEnv(d,formatEnv))){notify(tr('請先完成牌組驗證','Complete deck validation first'));return}
- window.royalAudio?.battle(true);cancelOpeningHand();resetRuneBurns();++seq;frame?.remove();frame=null;game=previous=null;selected=-1;starting=true;closeSheet();lobby.hidden=true;document.body.classList.add('match');battle.hidden=false;if(!txInstant()){battle.classList.remove('tx-battle-in');void battle.offsetWidth;battle.classList.add('tx-battle-in');setTimeout(()=>battle.classList.remove('tx-battle-in'),txMs()*1.4+80)}lastSize='';resize();init3D();
+ window.royalAudio?.battle(true);cancelOpeningHand();resetRuneBurns();++seq;frame?.remove();frame=null;game=previous=null;selected=-1;starting=true;closeSheet();lobby.hidden=true;document.body.classList.add('match');battle.hidden=false;lastSize='';resize();init3D();
  pieces.innerHTML='';hud.innerHTML='<div class="engine-loading"><b>'+tr('準備戰場','Preparing arena')+'</b><small>'+tr('載入原版規則及 AI','Loading original rules and AI')+'</small></div><div class="loading-exit">'+btn(tr('返回','Back'),'leave()')+'</div>';
  let f=document.createElement('iframe');f.className='ruleframe';f.title=tr('規則引擎選擇視窗','Rules engine decisions');f.setAttribute('aria-hidden','true');frame=f;f.src='runtime/index.html?rev=decree10';battle.append(f);
  const token=seq;setTimeout(()=>{if(seq===token&&starting)notify(tr('載入需時，請稍候或返回重試','Loading is taking longer; wait or retry'))},12000);

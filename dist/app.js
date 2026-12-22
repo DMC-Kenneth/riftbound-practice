@@ -1,10 +1,6 @@
 const $=s=>document.querySelector(s), root=$('#root'),lobby=$('#lobby'),modal=$('#modal'),battle=$('#battle')
 let page='home',en=false,level=3,me=0,foe=1,avatar=0,username='Player',diff=1,tid,editing=-1,mode='solo',drafts={},room='',backModal=null
 const PROFILE_STORE='arcane-royal:profile:v1'
-let pendingTx='',sheetTimer=0,sheetToken=0
-try{const m=localStorage.getItem('arcane-royal:motion');if(m)document.body.dataset.motion=m}catch(e){}
-const txInstant=()=>document.body.dataset.motion==='instant'||matchMedia('(prefers-reduced-motion: reduce)').matches
-const txMs=()=>txInstant()?0:document.body.dataset.motion==='slow'?460:280
 try{const savedProfile=JSON.parse(localStorage.getItem(PROFILE_STORE)||'null');if(savedProfile&&savedProfile.nameSet&&typeof savedProfile.username==='string'&&savedProfile.username.trim())username=savedProfile.username.trim().slice(0,16);if(savedProfile&&Number.isInteger(savedProfile.avatar))avatar=savedProfile.avatar}catch(e){}
 function persistProfile(){try{localStorage.setItem(PROFILE_STORE,JSON.stringify({v:1,username,avatar,nameSet:true,savedAt:Date.now()}))}catch(e){}}
 const tr=(a,b)=>en?b:a,escapeText=x=>String(x).replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
@@ -28,21 +24,21 @@ const formatBar=()=>toggle(envNames().map((name,i)=>'<span>'+name+'</span><small
 const heading=(title,other='')=>`<div class="section"><h2>${title}</h2>${other}</div>`
 const navs=['home','play','decks','learn','online'],navText=()=>en?['Home','Duel','Decks','Learn','Online']:['主頁','對戰','牌組','教學','連線']
 function notify(s){let a=$('#toast');a.textContent=s;a.className='on';clearTimeout(tid);tid=setTimeout(()=>a.className='',2100)}
-function closeSheet(instant){backModal=null;clearTimeout(sheetTimer);if(instant||txInstant()||modal.hidden||!modal.innerHTML){modal.hidden=true;modal.innerHTML='';modal.className='';return}const t=++sheetToken;modal.className='tx-out';sheetTimer=setTimeout(()=>{if(t===sheetToken&&modal.className==='tx-out'){modal.hidden=true;modal.innerHTML='';modal.className=''}},document.body.dataset.motion==='slow'?340:200)}
+function closeSheet(){modal.hidden=true;modal.innerHTML='';backModal=null}
 function sheet(title,html,back=null){
- backModal=back;clearTimeout(sheetTimer);++sheetToken;modal.hidden=false;modal.className=txInstant()?'':'tx-in';modal.innerHTML=`<section class="sheet" role="dialog" aria-modal="true"><div class="section"><h3>${title}</h3>${btn(ico('close'),'dismiss()','icon',tr('關閉','Close'))}</div><div class="stack">${html}</div></section>`
+ backModal=back;modal.hidden=false;modal.innerHTML=`<section class="sheet" role="dialog" aria-modal="true"><div class="section"><h3>${title}</h3>${btn(ico('close'),'dismiss()','icon',tr('關閉','Close'))}</div><div class="stack">${html}</div></section>`
 }
 function dismiss(){let f=backModal;closeSheet();if(f)f()}
 modal.onclick=e=>{if(e.target===modal)dismiss()}
 document.addEventListener('keydown',e=>{if(e.key=='Escape')modal.hidden?(!battle.hidden?menu():go('home')):dismiss()})
-function go(p){const sub=['builder','edit'],from=page;pendingTx=sub.includes(p)&&!sub.includes(from)?'tx-push':sub.includes(from)&&!sub.includes(p)?'tx-pop':navs.includes(p)&&navs.includes(from)&&p!==from?'tx-tab':'';closeSheet(true);page=p;render()}
+function go(p){closeSheet();page=p;render()}
 function setLevel(i){level=i+1;formatEnv=ENV_ORDER[i];let ids=options();if(!ids.includes(me))me=ids[0];if(!ids.includes(foe)||foe===me)foe=ids.find(x=>x!==me);render()}
 function swap(d){let ids=options();me=ids[(ids.indexOf(me)+d+ids.length)%ids.length];if(me===foe)foe=ids.find(x=>x!==me);render()}
 function locale(){en=!en;document.documentElement.lang=en?'en':'zh-Hant';render()}
 function render(){
  lobby.className=page; lobby.dataset.set=String(level); root.dataset.set=String(level)
- lobby.innerHTML=`<header>${btn(picture(avatar)+'<b>'+escapeText(username)+ico('edit')+'</b>','profile()','profile')}${btn(en?'繁中':'EN','locale()','lang round',tr('英文','Traditional Chinese'))}${btn(ico('gear'),'settings()','round',tr('設定','Settings'))}</header>`+formatBar()+`<section class="page ${pendingTx}">${({home,play,decks:deckLibrary,learn,online,edit,builder:buildPage})[page]()}</section><nav>${navs.map((p,i)=>btn(ico(p)+navText()[i],`go('${p}')`,(['edit','builder'].includes(page)?'decks':page)==p?'active':'')).join('')}</nav>`
- pendingTx='';if(page==='builder')refreshCards()
+ lobby.innerHTML=`<header>${btn(picture(avatar)+'<b>'+escapeText(username)+ico('edit')+'</b>','profile()','profile')}${btn(en?'繁中':'EN','locale()','lang round',tr('英文','Traditional Chinese'))}${btn(ico('gear'),'settings()','round',tr('設定','Settings'))}</header>`+formatBar()+`<section class="page">${({home,play,decks:deckLibrary,learn,online,edit,builder:buildPage})[page]()}</section><nav>${navs.map((p,i)=>btn(ico(p)+navText()[i],`go('${p}')`,(['edit','builder'].includes(page)?'decks':page)==p?'active':'')).join('')}</nav>`
+ if(page==='builder')refreshCards()
  if(page=='home'){
  let el=$('.show'),x=0,y=0
  el.onpointerdown=e=>{x=e.clientX;y=e.clientY}

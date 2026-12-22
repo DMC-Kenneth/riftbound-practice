@@ -69,7 +69,7 @@ function persistCustom(){
 }
 function deckTile(i){
  const d=DECKS[i]
- return btn(img(leg(i))+`<span><b>${escapeText(deckTitle(i))}</b><small>${d.custom?sum(d.list)+tr(' 張主牌',' main cards'):tr(d.style,d.domains.join(' · '))}</small></span>`,'openBuilder('+i+',this)','deck '+(me===i?'chosen':''))
+ return btn(img(leg(i))+`<span><b>${escapeText(deckTitle(i))}</b><small>${d.custom?sum(d.list)+tr(' 張主牌',' main cards'):tr(d.style,d.domains.join(' · '))}</small></span>`,'openBuilder('+i+')','deck '+(me===i?'chosen':''))
 }
 function deckLibrary(){
  const ids=options(),mine=ids.filter(i=>DECKS[i].custom),all=DECKS.filter(d=>d.custom).length
@@ -79,12 +79,11 @@ function deckLibrary(){
  <div class="collection-label"><b>${tr('預組牌組','Presets')}</b><small>${ids.length-mine.length}</small></div>
  ${ENV_ORDER.slice(0,level).map((e,j)=>{const group=ids.filter(i=>!DECKS[i].custom&&DECKS[i].level===j+1);return group.length?`<div class="preset-label"><b>${envNames()[j]}${tr('起可用',' onward')}</b><small>${group.length}</small></div><div class="grid">${group.map(deckTile).join('')}</div>`:''}).join('')}`
 }
-function openBuilder(i,srcEl){
- const srcImg=srcEl&&srcEl.querySelector?srcEl.querySelector('img'):null,srcRect=srcImg?srcImg.getBoundingClientRect():null,srcArt=srcImg?srcImg.getAttribute('src'):null
+function openBuilder(i){
  editId=i!==undefined&&DECKS[i].custom?DECKS[i].id:null
  draft=i===undefined?{name:tr('我的新牌組','My new deck'),legend:'jinx',champion:'jinxDemo',cards:{jinxDemo:1},side:{},bfs:['zaun','targon','void'],runes:{Fury:6,Chaos:6},note:'',src:null}:record(i)
  if(!editId){delete draft.id;delete draft.custom;delete draft.official;if(i!==undefined)draft.name+=tr('（自組）',' (custom)')}
- buildZone='main';buildScope='pool';buildType='';buildQuery='';setupOpen=false;go('builder');if(srcRect&&srcArt&&!txInstant()){const fly=document.createElement('img');fly.src=srcArt;fly.className='tx-fly';Object.assign(fly.style,{left:srcRect.left+'px',top:srcRect.top+'px',width:srcRect.width+'px',height:srcRect.height+'px'});document.body.append(fly);const t=document.querySelector('.builder-top .section');const tr2=t?t.getBoundingClientRect():{left:20,top:70,width:70,height:44};fly.animate([{transform:'none',opacity:1},{transform:'translate('+(tr2.left-srcRect.left)+'px,'+(tr2.top-srcRect.top)+'px) scale('+(70/srcRect.width)+','+(44/srcRect.height)+')',opacity:0}],{duration:txMs(),easing:'cubic-bezier(.32,.72,.24,1)'}).onfinish=()=>fly.remove();setTimeout(()=>fly.remove(),txMs()+120)}
+ buildZone='main';buildScope='pool';buildType='';buildQuery='';setupOpen=false;go('builder')
 }
 function preserveBuilder(){
  let s=$('.builder-scroll'),y=s?.scrollTop||0
