@@ -5,10 +5,15 @@
    URLs. This worker precaches the shell + .b64 payloads, serves .b64
    cache-first at runtime, and also answers any direct assets/* request
    (e.g. browser-fetched icons) by decoding the matching .b64. */
-const CACHE = "riftbound-practice-v1.3-beta-b64";
+const CACHE = "riftbound-practice-v1.4-beta-arcane-royal";
 const SHELL = [
   "./",
   "./index.html",
+  "./legacy.html",
+  "./dist/index.html",
+  "./dist/ui.css",
+  "./dist/app.js?rev=arcane5",
+  "./dist/release.js?rev=v14beta",
   "./manifest.webmanifest",
   "./assets-src/hero.webp.b64",
   "./assets-src/three.min.js.b64",
@@ -41,7 +46,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("riftbound-practice-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -72,7 +77,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // fonts / PeerJS signalling: straight to network
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return; // fonts / PeerJS signalling: straight to network
 
   // Direct assets/* request (icons fetched by the browser, any missed
   // reference): decode the matching assets-src/*.b64. Note /assets-src/
@@ -88,11 +93,12 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
+          if (!res.ok) return res;
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match(new URL("./index.html", self.location.href).href)))
+        .catch(() => caches.match(req).then((hit) => hit || caches.match(new URL(url.pathname.endsWith("/legacy.html") ? "./legacy.html" : "./index.html", self.location.href).href)))
     );
     return;
   }
