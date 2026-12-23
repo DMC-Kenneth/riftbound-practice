@@ -98,6 +98,10 @@ require('./scripts/check-reflection-deathknell.cjs')
 
 require('./scripts/check-ezreal.cjs')
 
+require('./scripts/check-yi-falling-star.cjs')
+
+require('./scripts/check-anson-reports.cjs')
+
 require('./scripts/check-equipment-display.cjs')
 
 require('./scripts/check-builder-grid.cjs')
