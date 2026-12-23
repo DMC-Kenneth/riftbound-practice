@@ -5,12 +5,12 @@ const net = require('../dist/online.js');
 /* 後端 URL 一處 config，wss */
 assert.equal(net.LOBBY_WS, 'wss://riftbound-lobby.riftbound-hk.workers.dev/lobby');
 /* preview 同正式隊列分開 */
-assert.equal(net.lobbyVerFor('/riftbound-practice/'), 'v1.9b');
-assert.equal(net.lobbyVerFor('/riftbound--practice-preview/'), 'v1.9b-preview');
-assert.notEqual(net.lobbyQueueKey('v1.9b', 'set3'),
-  net.lobbyQueueKey('v1.9b-preview', 'set3'));
-assert.notEqual(net.lobbyQueueKey('v1.9b', 'set2'),
-  net.lobbyQueueKey('v1.9b', 'set3'));
+assert.equal(net.lobbyVerFor('/riftbound-practice/'), 'v1.9c');
+assert.equal(net.lobbyVerFor('/riftbound--practice-preview/'), 'v1.9c-preview');
+assert.notEqual(net.lobbyQueueKey('v1.9c', 'set3'),
+  net.lobbyQueueKey('v1.9c-preview', 'set3'));
+assert.notEqual(net.lobbyQueueKey('v1.9c', 'set2'),
+  net.lobbyQueueKey('v1.9c', 'set3'));
 assert.equal(net.lobbyWaitText(0), '0:00');
 assert.equal(net.lobbyWaitText(65), '1:05');
 assert.equal(net.lobbyWaitText(600), '10:00');
@@ -25,10 +25,11 @@ assert(online.includes("msg.t==='matched'"));
 assert(online.includes('netCreateRoom({code:msg.code,autoStart:true})'));
 assert(online.includes('netJoinRoom(msg.code,{autoStart:true})'));
 assert(online.includes('visibilitychange'));
+assert(online.includes('lobbyStartPoll') && online.includes("/poll"));
 assert(app.includes('lobbyPillHtml()'));
 assert(app.includes('lobbyPlayHtml()'));
 assert(app.includes('lobbyEnvChanged()'));
-assert(index.includes('online.js?rev=net2'));
+assert(index.includes('online.js?rev=net3'));
 assert(index.includes('online.css?rev=net2'));
 
 /* Worker 原始碼（如存在）: origin 檢查、hibernation、訊息上限 */
@@ -39,6 +40,8 @@ if (fs.existsSync(workerPath)) {
   assert(w.includes('setWebSocketAutoResponse'));
   assert(w.includes('dmc-kenneth.github.io'));
   assert(w.includes('MAX_MSG'));
+  assert(w.includes('[a-z]?'), 'cleanVer must accept letter suffix like v1.9c');
+  assert(w.includes('/poll') && w.includes('/diag'));
   assert(!/storage\.(put|sql)/.test(w), 'lobby must not persist personal data');
 }
 console.log('PASS lobby: config, preview/formal queue split, wait text, client wiring');
