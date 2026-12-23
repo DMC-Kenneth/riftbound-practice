@@ -97,3 +97,9 @@ require('./scripts/check-hidden.cjs')
 require('./scripts/check-reflection-deathknell.cjs')
 
 require('./scripts/check-ezreal.cjs')
+
+require('./scripts/check-equipment-display.cjs')
+
+require('./scripts/check-builder-grid.cjs')
+
+require('./scripts/check-correction-mode.cjs')
