@@ -91,3 +91,5 @@ require('./scripts/check-tutorial.cjs')
 require('./scripts/check-online.cjs')
 
 require('./scripts/check-lobby.cjs')
+
+require('./scripts/check-hidden.cjs')
