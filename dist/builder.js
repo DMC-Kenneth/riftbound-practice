@@ -153,22 +153,22 @@ function buildAdjust(k,delta){
  const y=$('.builder-scroll').scrollTop;refreshCards();$('.builder-scroll').scrollTop=y
 }
 function pickLegend(){
- sheet(tr('選擇傳奇','Choose legend'),'<div class="builder-select-grid">'+Object.values(LEGENDS).filter(l=>inEnvLegend(l)).map(l=>btn(img('l-'+l.id)+'<small>'+escapeText(en?l.en:l.zh)+'</small>',"setBuildLegend('"+l.id+"')",'select-card '+(draft.legend===l.id?'current':''))).join('')+'</div>')
+ sheet(tr('選擇傳奇','Choose legend'),variantPickerHtml('l-'+draft.legend)+'<div class="builder-select-grid">'+Object.values(LEGENDS).filter(l=>inEnvLegend(l)).map(l=>btn(img('l-'+l.id)+'<small>'+escapeText(en?l.en:l.zh)+'</small>',"setBuildLegend('"+l.id+"')",'select-card '+(draft.legend===l.id?'current':''))).join('')+'</div>')
 }
 function setBuildLegend(id){
  if(id!==draft.legend){
  draft.legend=id;draft.champion=null;draft.runes=Object.fromEntries(LEGENDS[id].domains.map(k=>[k,6]))
  notify(tr('原有卡表保留，請移除不符流派嘅卡牌。','Existing cards kept. Remove incompatible cards.'))
  }
- closeSheet();preserveBuilder()
+ preserveBuilder();pickLegend()
 }
 function pickChampion(){
  let l=LEGENDS[draft.legend],a=Object.values(CARDS).filter(c=>c.type==='unit'&&inEnvCard(c)&&!isBannedCard(c)&&c.tags.includes(l.champ)&&c.domains.every(k=>l.domains.includes(k)))
- sheet(tr('選擇指定英雄','Choose champion'),'<div class="builder-select-grid">'+a.map(c=>btn(img(c.id)+'<small>'+escapeText(titleOf(c.id))+'</small>',"setBuildChampion('"+c.id+"')",'select-card '+(draft.champion===c.id?'current':''))).join('')+'</div>')
+ sheet(tr('選擇指定英雄','Choose champion'),(draft.champion?variantPickerHtml(draft.champion):'')+'<div class="builder-select-grid">'+a.map(c=>btn(img(c.id)+'<small>'+escapeText(titleOf(c.id))+'</small>',"setBuildChampion('"+c.id+"')",'select-card '+(draft.champion===c.id?'current':''))).join('')+'</div>')
 }
 function setBuildChampion(k){
  if(!draft.cards[k]&&(draft.side[k]||0)>=3){draft.side[k]--;if(!draft.side[k])delete draft.side[k]}
- draft.champion=k;draft.cards[k]=draft.cards[k]||1;closeSheet();preserveBuilder()
+ draft.champion=k;draft.cards[k]=draft.cards[k]||1;preserveBuilder();pickChampion()
 }
 function pickRunes(){
  let l=LEGENDS[draft.legend]
