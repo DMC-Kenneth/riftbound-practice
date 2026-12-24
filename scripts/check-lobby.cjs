@@ -5,12 +5,12 @@ const net = require('../dist/online.js');
 /* 後端 URL 一處 config，wss */
 assert.equal(net.LOBBY_WS, 'wss://riftbound-lobby.riftbound-hk.workers.dev/lobby');
 /* preview 同正式隊列分開 */
-assert.equal(net.lobbyVerFor('/riftbound-practice/'), 'v1.9l');
-assert.equal(net.lobbyVerFor('/riftbound--practice-preview/'), 'v1.9l-preview');
-assert.notEqual(net.lobbyQueueKey('v1.9l', 'set3'),
-  net.lobbyQueueKey('v1.9l-preview', 'set3'));
-assert.notEqual(net.lobbyQueueKey('v1.9l', 'set2'),
-  net.lobbyQueueKey('v1.9l', 'set3'));
+assert.equal(net.lobbyVerFor('/riftbound-practice/'), 'v1.9m');
+assert.equal(net.lobbyVerFor('/riftbound--practice-preview/'), 'v1.9m-preview');
+assert.notEqual(net.lobbyQueueKey('v1.9m', 'set3'),
+  net.lobbyQueueKey('v1.9m-preview', 'set3'));
+assert.notEqual(net.lobbyQueueKey('v1.9m', 'set2'),
+  net.lobbyQueueKey('v1.9m', 'set3'));
 assert.equal(net.lobbyWaitText(0), '0:00');
 assert.equal(net.lobbyWaitText(65), '1:05');
 assert.equal(net.lobbyWaitText(600), '10:00');
