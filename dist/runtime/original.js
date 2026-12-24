@@ -5780,7 +5780,8 @@ async function castSpell(pi,cardId,opts){opts=opts||{};const p=P(pi),card=CARDS[
 function isCounterSpell(id,card,oi){const c=CARDS[id],o=P(oi);
  if(id==="unl106")return o.units.some(u=>typeof u.loc==="number")&&
   (spellNeedsTarget(card)||!!FULL_SPELL[card.id]);
- return c.fx.includes("counterAny")||c.fx.includes("riposte")||id==="ogn080"||id==="sfd045"||id==="sfd136"||
+ if(c.fx.includes("riposte"))return o.units.length>0;
+ return c.fx.includes("counterAny")||id==="ogn080"||id==="sfd045"||id==="sfd136"||
   (c.fx.includes("counterSmall")&&card.energy<=4&&card.power<=1)}
 function reactionTargetOk(pi,id){const c=CARDS[id],fx=c.fx;
  const units=allUnits(),mine=units.filter(u=>u.owner===pi),
@@ -5883,7 +5884,11 @@ async function resolveCounter(pi,card,choice,fromHidden){const oi=opp(pi),o=P(oi
  const cc=CARDS[choice];
  const counterFromRect=playFromRect(oi,choice,
   fromHidden?{fromHidden:true,bf:fromHidden.bf}:{});
- let unl106Target=null;
+ let unl106Target=null,riposteTarget=null;
+ if(cc.fx.includes("riposte")){
+  riposteTarget=await chooseUnit(oi,x=>x.owner===oi,
+   `反擊：選擇友方單位，本回合戰力+${card.energy}（被反制法術嘅能量費用）`,{spell:true});
+  if(!riposteTarget){log("反擊：無選擇友方單位，唔反制，法術照常結算。未收任何費用。");return false}}
  if(choice==="unl106"){
   unl106Target=await chooseUnit(oi,x=>x.owner===oi&&typeof x.loc==="number","擊退：選擇戰場上一名友方單位");
   if(!unl106Target){log("擊退：無選擇友方單位，唔反制，法術照常結算。未收任何費用。");return false}}
@@ -5895,7 +5900,7 @@ async function resolveCounter(pi,card,choice,fromHidden){const oi=opp(pi),o=P(oi
  broadcastPlayFx(oi,cc,"spell",null);
  await fxPlayFlight(oi,cc,{kind:"spell",label:"反制",fromRect:counterFromRect});
  o.playedThisTurn++;o.trash.push(choice);
- if(cc.fx.includes("riposte")){const t=bestFriendly(oi);if(t)await tempMight(oi,t,card.energy)}
+ if(cc.fx.includes("riposte")&&riposteTarget)await tempMight(oi,riposteTarget,card.energy)
  if(choice==="sfd136"){
   if(canPay(P(pi),2,0,"any")&&await askYes(pi,"強硬交易","付2能量令法術唔被反制？")){
    await pay(P(pi),2,0,"any");await afterPlayCard(oi,cc);
@@ -6329,11 +6334,36 @@ async function assignDamage(pi,targets,total,ctx){const result={};if(total<=0)re
   ((hasTank(b)?1:0)-(hasTank(a)?1:0))||
   ((assignedLast(a)?1:0)-(assignedLast(b)?1:0))||
   (might(b)-might(a)));
- if(P(pi).isAI){let pool=total;const ordered=order(targets);
-  for(const u of ordered){if(pool<=0)break;
-   if(assignedLast(u)&&ordered.some(x=>!assignedLast(x)&&!(result[x.uid]>=lethal(x))))continue;
-   const amt=Math.min(pool,lethal(u));result[u.uid]=amt;pool-=amt}
-  if(pool>0&&ordered.length)result[ordered[0].uid]=(result[ordered[0].uid]||0)+pool;
+ if(P(pi).isAI){let pool=total;
+  /* AI 分配：坦克先、後排最後（規則）；同一層入面先灌滿殺得死嘅單位，
+     唔好將傷害浪費喺殺唔死嘅大單位身上。揀法：喺傷害池內
+     最大化殺死單位嘅總戰力（其次殺多隻），剩餘先至打落最大嗰隻。 */
+  const tiers=[targets.filter(u=>hasTank(u)&&!assignedLast(u)),
+   targets.filter(u=>!hasTank(u)&&!assignedLast(u)),
+   targets.filter(u=>assignedLast(u))];
+  for(const tier of tiers){
+   if(pool<=0||!tier.length)continue;
+   let best=[];
+   if(tier.length<=14){
+    for(let mask=0;mask<(1<<tier.length);mask++){
+     const sub=tier.filter((_,i)=>mask&(1<<i));
+     const cost=sub.reduce((a,u)=>a+lethal(u),0);
+     if(cost>pool)continue;
+     const val=sub.reduce((a,u)=>a+might(u)+(u.buffs||0),0);
+     const bVal=best.reduce((a,u)=>a+might(u)+(u.buffs||0),0);
+     if(val>bVal||(val===bVal&&sub.length>best.length))best=sub}}
+   else{ /* 人多就貪心：先殺戰力高而又殺得死嘅 */
+    let left=pool;
+    for(const u of [...tier].sort((a,b)=>might(b)-might(a)))
+     if(lethal(u)<=left){best.push(u);left-=lethal(u)}}
+   for(const u of best){result[u.uid]=lethal(u);pool-=lethal(u)}
+   const rest=tier.filter(u=>!best.includes(u));
+   if(pool>0&&rest.length){
+    /* 剩餘傷害唔夠再殺任何一隻（或者成層都殺唔死）：
+       規則上唔可以跳過呢層，全部打落呢層最大嗰隻 */
+    const big=[...rest].sort((a,b)=>might(b)-might(a))[0];
+    result[big.uid]=(result[big.uid]||0)+pool;pool=0}}
+  if(pool>0&&targets.length)result[targets[0].uid]=(result[targets[0].uid]||0)+pool;
   return result}
  let pool=total;const remaining=[...targets];
  while(pool>0&&remaining.length){
