@@ -3565,7 +3565,7 @@ function payNow(p,energy,power,domain,goldCount=0){
  while(pw>0&&goldCount>0&&p.gold>0){spendGold(p);pw--;goldCount--}
  const cand=p.runes.filter(r=>domain==="any"||r.domain===domain).sort((a,b)=>(a.ready?1:0)-(b.ready?1:0));
  let recycled=0;
- for(const r of cand){if(pw<=0)break;p.runes.splice(p.runes.indexOf(r),1);p.runeDeck.unshift(r.domain);pw--;recycled++;p.spentPowerThisTurn++}
+ for(const r of cand){if(pw<=0)break;if(r.ready){p.energyPool=(p.energyPool||0)+1;log(`回收活躍符文，先產生1能量（能量池 ${p.energyPool}）。`)}p.runes.splice(p.runes.indexOf(r),1);p.runeDeck.unshift(r.domain);pw--;recycled++;p.spentPowerThisTurn++}
  while(pw>0&&p.gold>0){spendGold(p);pw--}
  if(recycled&&p.legend.id==="sivir"&&p.legendReady){p.legendReady=false;addGold(G.players.indexOf(p),1);log("希維爾傳奇：回收符文，休眠打出金幣。")}}
 function cardCost(p,card,opts){opts=opts||{};let e=card.energy;const fx=card.fx;const pi=G?G.players.indexOf(p):0;
@@ -3611,11 +3611,13 @@ function krakenBuffsAvailable(p){return p.units.reduce((s,u)=>s+(u.buffs||0),0)}
 function minPowerCost(p,card,opts){let pw=cardPowerCost(p,card,opts);
  if(card.fx.includes("krakenBuffPowerCost"))pw=Math.max(0,pw-Math.min(pw,krakenBuffsAvailable(p)));
  return pw}
+const SEAL_DOMAINS={ogn040:"Fury",ogn081:"Calm",ogn120:"Mind",ogn163:"Body",ogn204:"Chaos",ogn245:"Order"};
+function sealFor(p,domain){return p.gear.find(g=>g.ready&&SEAL_DOMAINS[g.cardId]&&(domain==="any"||SEAL_DOMAINS[g.cardId]===domain))}
 function legendPowerFor(p,card){return p.legendReady&&((card.type==="spell"&&p.legend.id==="kaisa")||(card.type==="gear"&&p.legend.id==="ornn"))?1:0}
 function canAffordCard(p,card,opts){const prev=p._payPurpose;p._payPurpose=card.type;
  const poolKey=card.type==="spell"?"powerPoolSpell":card.type==="gear"?"powerPoolGear":null;
  if(poolKey&&legendPowerFor(p,card))p[poolKey]=(p[poolKey]||0)+1;
- let ok=canPay(p,cardCost(p,card,opts),minPowerCost(p,card,opts),powerDomain(card));
+ let ok=canPay(p,cardCost(p,card,opts),Math.max(0,minPowerCost(p,card,opts)-(sealFor(p,powerDomain(card))?1:0)),powerDomain(card));
  if(poolKey&&legendPowerFor(p,card))p[poolKey]--;
  if(!ok&&card.id==="unl089"&&p.spentSpell4ThisTurn)ok=canPay(p,card.energy,card.power,"Mind");
  p._payPurpose=prev;return ok}
@@ -4029,7 +4031,7 @@ async function execOp(pi,op,self,opts){const p=P(pi);const[kind,a,b]=op.split(":
  else if(kind==="buffSelf"&&self)await buffUnit(self);
  else if(kind==="buffOther"){const t=await pick(u=>u.owner===pi&&(!self||u.uid!==self.uid),"增益友方單位");if(t)await buffUnit(t)}
  else if(kind==="tempSelf"&&self){const bf=isMighty(self);self.temp=(self.temp||0)+ +a;await mightyCheck(self,bf)}
- else if(kind==="tempAny"||kind==="tempFriendly"){const t=await pick(u=>kind==="tempFriendly"?u.owner===pi:true,"令單位本回合戰力+"+a);if(t){const bf=isMighty(t);t.temp=(t.temp||0)+ +a;await mightyCheck(t,bf)}}
+ else if(kind==="tempAny"||kind==="tempFriendly"){const t=await pick(u=>kind==="tempFriendly"||p.isAI?u.owner===pi:true,"令單位本回合戰力+"+a);if(t){const bf=isMighty(t);t.temp=(t.temp||0)+ +a;await mightyCheck(t,bf)}}
  else if(kind==="debuffAny"){const t=await pick(u=>true,"令一名單位本回合戰力-"+a+"（最低1）");if(t)await tempMight(pi,t,-Math.min(+a,Math.max(0,might(t)-1)))}
  else if(kind==="stunAny"||kind==="stunEnemy"){const t=await pick(u=>kind==="stunAny"||u.owner!==pi,"暈眩單位");if(t)await stunUnit(t,pi)}
  else if(kind==="killBF"||kind==="killAny"||kind==="killEnemy"){const t=await pick(u=>u.owner!==pi&&(kind!=="killBF"||typeof u.loc==="number"),"消滅敵方單位");if(t)await killUnit(t,"卡牌效果")}
@@ -4042,10 +4044,13 @@ async function execOp(pi,op,self,opts){const p=P(pi);const[kind,a,b]=op.split(":
  else if(kind==="moveEnemyBase"||kind==="moveAnyBase"){
   /* 傾城：移動一名敵方單位（基地或戰場都得）去自選合法目的地，
      唔係淨係戰場召回基地。moveAnyBase 同理（任何單位）。 */
-  const t=await pick(u=>kind==="moveEnemyBase"?u.owner!==pi:true,
+  /* AI 只會用傾城將戰場敵方單位拉返基地；唔會將基地敵方單位送入
+     戰場俾對方征服／據守得分（玩家自己揀目標同目的地不受影響）。 */
+  const charmPlan=p.isAI&&kind==="moveEnemyBase"&&typeof aiCharmPlan==="function"?aiCharmPlan(pi):null;
+  const t=await pick(u=>kind==="moveEnemyBase"?(u.owner!==pi&&(!p.isAI||typeof u.loc==="number"||(charmPlan&&u===charmPlan.target))):true,
    kind==="moveEnemyBase"?"傾城：移動一名敵方單位":"移動一名單位",{spell:true});
   if(t){const dests=["base",...bfIdxs()].filter(d=>d!==t.loc);
-   let dest=P(pi).isAI?(t.loc==="base"?dests.find(d=>typeof d==="number"):"base")
+   let dest=P(pi).isAI?(t.loc==="base"?(charmPlan&&t===charmPlan.target?charmPlan.dest:dests.find(d=>typeof d==="number")):"base")
     :await askP(pi,`<h3>${kind==="moveEnemyBase"?"傾城":"移動單位"}</h3><p>將「${unitName(t)}」移動到邊？</p><div class="acts">${dests.map(d=>`<button onclick="answer('${d}')">${d==="base"?(t.owner===pi?"基地":"其基地"):BFS[G.bfs[d].id].zh}</button>`).join("")}${cancelableCtx(pi)?'<button onclick="answer(null)">取消（退還卡牌同費用）</button>':""}</div>`);
    if(dest===null||dest===undefined)throwCancelCast(pi);
    else await moveUnitTo(pi,t,dest==="base"?"base":Number(dest))}}
@@ -4054,7 +4059,7 @@ async function execOp(pi,op,self,opts){const p=P(pi);const[kind,a,b]=op.split(":
  else if(kind==="token")spawnToken(pi,a,self?self.loc:"base",a==="sprite");
  else if(kind==="tokenM"){const u=spawnToken(pi,"recruit",self?self.loc:"base");u.tokenName=b;u.tokenMight=+a;u.temporary=false}
  else if(kind==="score")gainPoint(pi,"卡牌效果");
- else if(kind==="giveAssault"){const t=await pick(u=>true,"令一名單位本回合獲得強攻"+a);if(t)t.assaultBonus=(t.assaultBonus||0)+ +a}
+ else if(kind==="giveAssault"){const t=await pick(u=>p.isAI?u.owner===pi:true,"令一名單位本回合獲得強攻"+a);if(t)t.assaultBonus=(t.assaultBonus||0)+ +a}
  else if(kind==="giveShieldTank"){const t=await pick(u=>u.owner===pi,"令友方單位具有堅守"+a+"與坦克");if(t){t.shieldBonus=(t.shieldBonus||0)+ +a;t.tempTank=true}}
  else if(kind==="ekkoRecycleReadyRunes"&&self){/* OGN-110 艾克・回溯亡語：回收艾克係費用，活躍所有符文係結算效果 */
   const i=p.trash.lastIndexOf(self.cardId);
@@ -4076,7 +4081,7 @@ async function execOp(pi,op,self,opts){const p=P(pi);const[kind,a,b]=op.split(":
  else if(kind==="buffFriendly"){const t=await pick(u=>u.owner===pi,"增益友方單位");if(t)await buffUnit(t)}
  else if(kind==="buffAllHere"&&self){for(const t of allUnits().filter(x=>sameLocation(x,self)))await buffUnit(t)}
  else if(kind==="readyAny"){const t=await pick(u=>true,"讓一名單位變為活躍狀態");if(t)await readyUnit(pi,t,true)}
- else if(kind==="giveGanking"){const t=await pick(u=>true,"令一名單位本回合獲得遊走");if(t)t.tempGanking=true}
+ else if(kind==="giveGanking"){const t=await pick(u=>p.isAI?u.owner===pi:true,"令一名單位本回合獲得遊走");if(t)t.tempGanking=true}
  else if(kind==="mana"){p.energyPool=(p.energyPool||0)+ +a;p.powerPool.any=(p.powerPool.any||0)+1;
   log(`${whoOf(p)}產生${a}能量同任意符能。`)}
  else if(kind==="levelDraw"){if(p.xp>=+a)drawCard(p)}
@@ -4114,6 +4119,14 @@ async function askYes(pi,title,body,aiDefault){const p=P(pi);
  if(p.isAI)return aiDefault!==false;
  const v=await askP(pi,`<h3>${title}</h3><p>${body||""}</p><div class="acts"><button class="primary" onclick="answer(true)">係／使用</button><button onclick="answer(false)">唔使</button></div>`);
  return !!v}
+/* 展示對手手牌：除咗寫入紀錄，仲要彈窗俾玩家真係睇到啲牌，
+   唔好淨係喺紀錄度出現一行字（玩家會以為效果冇觸發）。 */
+async function revealOpponentHand(pi,title,includeHidden){const o=P(opp(pi));
+ const hidden=includeHidden?allHidden(o):[];
+ log(`對手手牌：${o.hand.map(id=>CARDS[id]?CARDS[id].zh:id).join("、")||"（無）"}${includeHidden?`；暗藏：${hidden.map(x=>CARDS[x.id]?CARDS[x.id].zh:x.id).join("、")||"（無）"}`:""}`);
+ if(P(pi).isAI)return;
+ const cell=(id,label)=>CARDS[id]?`<div class="pickcard"><img src="${cardImg(CARDS[id])}" alt="${esc(CARDS[id].zh)}"><span class="plabel">${label}<br>${esc(CARDS[id].zh)}</span></div>`:"";
+ await askP(pi,`<h3>${title}</h3><p class="mut">對手展示手牌${includeHidden?"，本回合你亦可以查看其正面朝下嘅卡牌":""}。</p>${o.hand.length||hidden.length?`<div class="pickgrid">${o.hand.map(id=>cell(id,"手牌")).join("")}${hidden.map(x=>cell(x.id,"暗藏")).join("")}</div>`:'<p>對手無手牌。</p>'}<div class="acts"><button class="primary" onclick="answer(true)">知道</button></div>`)}
 async function chooseCardId(pi,ids,title,allowNone){if(!ids.length)return null;const p=P(pi);
  if(p.isAI)return [...ids].sort((a,b)=>(CARDS[b]?CARDS[b].energy:0)-(CARDS[a]?CARDS[a].energy:0))[0];
  return await askP(pi,`<h3>${title}</h3><div class="pickgrid">${ids.map(id=>`<button class="pickcard" onclick="answer('${id}')"><img src="${cardImg(CARDS[id])}" alt="${esc(CARDS[id].zh)}"><span class="plabel">${esc(CARDS[id].zh)}<br>${CARDS[id].energy}費${CARDS[id].power?"+"+CARDS[id].power+"符能":""}${CARDS[id].type==="unit"?"・戰力"+CARDS[id].might:""}</span></button>`).join("")}</div>${allowNone?'<div class="acts"><button onclick="answer(null)">唔揀</button></div>':""}`)}
@@ -4253,7 +4266,7 @@ const FULL_PLAY={
   const t=await chooseUnit(pi,x=>x.owner!==pi&&!sameLocation(x,u),"布里茨：可移動一名敵方單位到此處（取消唔移）");
   if(t)await moveUnitTo(pi,t,u.loc)},
  ogn077:async()=>{},ogn098:async()=>{},ogn099:async()=>{},ogn101:async()=>{},
- ogn082:async pi=>{const t=await chooseUnit(pi,u=>true,"白焰守護者：令一名單位戰力+8");if(t)await tempMight(pi,t,8)},
+ ogn082:async pi=>{const t=await chooseUnit(pi,u=>P(pi).isAI?u.owner===pi:true,"白焰守護者：令一名單位戰力+8");if(t)await tempMight(pi,t,8)},
  ogn092:async pi=>{const t=await chooseUnit(pi,u=>u.owner!==pi&&typeof u.loc==="number","激流雷克斯：對戰場敵方單位造成6傷");if(t)await dealDamage(t,6,pi,true)},
  ogn097:async pi=>{const t=await chooseUnit(pi,u=>true,"爆破錐精靈：令一名單位戰力-2（最低1）");if(t)await tempMight(pi,t,-Math.min(2,Math.max(0,might(t)-1)))},
  ogn107:async()=>{},ogn109:async()=>{},ogn111:async()=>{},
@@ -4391,7 +4404,7 @@ async function teemoStrategist(pi,u){if(typeof u.loc!=="number")return;const p=P
  recycleToBottom(pi,ids);await onRecycle(pi,ids.length);
  for(let i=0;i<n;i++){const t=await chooseUnit(pi,x=>x.owner!==pi&&sameLocation(x,u),"提摩：對此處敵方單位造成1傷");
   if(t)await dealDamage(t,1,pi,true);else break}}
-async function ornnLook(pi){const p=P(pi);const ids=await lookTop(pi,4);
+async function ornnLook(pi){const p=P(pi);const ids=await lookTop(pi,4);log(`鄂爾・鐵匠：睇牌堆頂${ids.length}張（${ids.map(id=>CARDS[id].zh).join("、")}）。`);
  const gears=ids.filter(id=>CARDS[id].type==="gear");
  let pick=null;
  if(gears.length)pick=await chooseCardId(pi,gears,"鄂爾：可展示並抽取其中一件裝備",true);
@@ -4813,8 +4826,7 @@ async function deathTriggers(u,opts){opts=opts||{};const pi=u.owner,p=P(pi),loc=
    case "sfd148":if(opts.inCombat)gainPoint(opp(pi),"達瑞文戰鬥死亡");break;
    case "sfd165":await playUnitFromTrash(pi,c=>c.energy<=3&&c.power<=1,{freeEnergy:true,freePower:true,optional:true,title:"格拉斯調酒師亡語：可打出3費內單位（免費用）"});break;
   }
-  if(u.cardId==="unl053"){const o=P(opp(pi));
-   log(`對手手牌：${o.hand.map(id=>CARDS[id].zh).join("、")||"（無）"}；暗藏：${allHidden(o).map(x=>CARDS[x.id].zh).join("、")||"（無）"}`)}
+  if(u.cardId==="unl053")await revealOpponentHand(pi,"迅捷蟹亡語 — 對手展示手牌",true);
   if(u.cardId==="unl156"&&!opts.diedAlone)drawCard(p);
   if(u.cardId==="unl179"&&p.hand.length){
    const units=[...new Set(p.hand.filter(id=>CARDS[id].type==="unit"))];
@@ -5228,7 +5240,7 @@ Object.assign(FULL_PLAY,{
  unl132:async()=>{for(const t of[...allUnits().filter(x=>might(x)<=2)])await bounceUnit(t);
   log("垂釣巨獸：所有戰力≤2單位回手。")},
  unl135:async pi=>{const o=P(opp(pi));
-  log(`對手手牌：${o.hand.map(id=>CARDS[id].zh).join("、")||"（無）"}`);
+  await revealOpponentHand(pi,"不眠調查員 — 對手展示手牌",false);
   if(P(pi).xp>=2&&o.hand.length&&await askYes(pi,"不眠調查員","付2經驗，棄置對手一張手牌，佢抽1張？",true)){
    P(pi).xp-=2;const id=await chooseCardId(pi,[...new Set(o.hand)],"揀對手要棄置嘅牌");
    if(id){o.hand.splice(o.hand.indexOf(id),1);o.trash.push(id);drawCard(o);
@@ -5500,7 +5512,7 @@ Object.assign(FULL_SPELL,{
  unl069:async pi=>{const loc=await tokenLocAsk(pi,"精靈迸發");
   spawnToken(pi,"sprite",loc,true);spawnToken(pi,"sprite",loc,true)},
  unl139:async pi=>{const o=P(opp(pi));const bf=await chooseBFIdx(pi,"透骨尖釘：選擇一處戰場");
-  log(`對手手牌：${o.hand.map(id=>CARDS[id].zh).join("、")||"（無）"}`);
+  await revealOpponentHand(pi,"透骨尖釘 — 對手展示手牌",false);
   if(bf===null)return;
   const units=[...new Set(o.hand.filter(id=>CARDS[id].type==="unit"))];
   if(!units.length)return;
@@ -5537,7 +5549,7 @@ Object.assign(FULL_ACT,{
  unl030:{label:"2能量+狂怒符能：本回合戰力翻倍",unit:true,can:(pi,u)=>canPay(P(pi),2,1,"Fury"),
   run:async(pi,u)=>{await pay(P(pi),2,1,"Fury");u.temp=(u.temp||0)+might(u);
    log(`菲艾・火爆鐵拳戰力翻倍（現 ${might(u)}）。`)}},
- unl045:{label:"休眠友方單位+此裝備：移動另一單位",can:(pi,g)=>g.ready&&P(pi).units.length>=2,
+ unl045:{label:"休眠友方單位+此裝備：移動另一單位",gearNoExhaust:true,can:(pi,g)=>g.ready&&P(pi).units.some(x=>x.ready)&&P(pi).units.length>=2,
   run:async(pi,g)=>{const a=await chooseUnit(pi,x=>x.owner===pi&&x.ready,"路標：休眠友方單位");
    if(!a)return;a.ready=false;g.ready=false;
    const b=await chooseUnit(pi,x=>x.owner===pi&&x.uid!==a.uid,"被遺忘的路標：將另一名單位移動到休眠單位所在位置");
@@ -6027,12 +6039,12 @@ async function resolveSpellCore(pi,card,opts){opts=opts||{};const p=P(pi),fx=car
   const t=await T(u=>true,`令一名單位本回合戰力-${amt}（最低1）`);if(t)await tempMight(pi,t,-Math.min(amt,Math.max(0,might(t)-1)))
   if(fx.includes("debuff1draw")&&t)drawCard(p);
   if(fx.includes("repeat2"))await maybeRepeat(pi,card,2,0,"any")}
- else if(fx.includes("buff2draw")||fx.includes("buff5")){const amt=fx.includes("buff5")?5:2;const t=await T(u=>true,`令一名單位本回合戰力+${amt}`);
+ else if(fx.includes("buff2draw")||fx.includes("buff5")){const amt=fx.includes("buff5")?5:2;const t=await T(u=>p.isAI?u.owner===pi:true,`令一名單位本回合戰力+${amt}`);
   if(t){const b=isMighty(t);t.temp+=amt;await mightyCheck(t,b)}if(fx.includes("buff2draw")&&t)drawCard(p)}
  else if(fx.includes("enGarde")){const t=await T(u=>u.owner===pi,"友方單位戰力+1（單獨再+1）");if(t){const b=isMighty(t);t.temp+=1;if(typeof t.loc==="number"&&bfUnits(t.loc,pi).length===1)t.temp+=1;await mightyCheck(t,b)}}
- else if(fx.includes("giveAssault3")||fx.includes("giveAssault2")){const amt=fx.includes("giveAssault3")?3:2;const t=await T(u=>true,`令一名單位具有強攻${amt}`);
+ else if(fx.includes("giveAssault3")||fx.includes("giveAssault2")){const amt=fx.includes("giveAssault3")?3:2;const t=await T(u=>p.isAI?u.owner===pi:true,`令一名單位具有強攻${amt}`);
   if(t)t.assaultBonus=(t.assaultBonus||0)+amt;if(fx.includes("repeat1"))await maybeRepeat(pi,card,1,0,"any")}
- else if(fx.includes("block")){const t=await T(u=>true,"令一名單位具有堅守3與坦克");if(t){t.shieldBonus=(t.shieldBonus||0)+3;t.tempTank=true}}
+ else if(fx.includes("block")){const t=await T(u=>p.isAI?u.owner===pi:true,"令一名單位具有堅守3與坦克");if(t){t.shieldBonus=(t.shieldBonus||0)+3;t.tempTank=true}}
  else if(fx.includes("killBFdraw2")){const t=await T(u=>typeof u.loc==="number","消滅戰場一名單位");
   if(t){const owner=t.owner;const killed=await killUnit(t,"袖劍");
    if(killed){drawCard(P(owner));drawCard(P(owner))}
@@ -6617,6 +6629,9 @@ async function playCardFromHandCore(pi,cardId,opts){opts=opts||{};const p=P(pi),
  if(power>poolPower(p,domain)&&legendPowerFor(p,card)){
   const use=p.isAI?true:await askYes(pi,p.legend.zh,`休眠傳奇產生任意符能，支付「${card.zh}」其中1符能，唔使回收符文？`,true);
   if(use)await legendAbility(pi)}
+ if(power>poolPower(p,domain)){const seal=sealFor(p,domain);
+  if(seal){const use=p.isAI?true:await askYes(pi,CARDS[seal.cardId].zh,`休眠「${CARDS[seal.cardId].zh}」以【反應】產生${DOM[SEAL_DOMAINS[seal.cardId]]}符能，支付「${card.zh}」其中1符能，唔使回收符文？`,true);
+   if(use)await useGearAbility(pi,seal)}}
  if(!canPay(p,energy,power,domain)){
   /* 海怪獵人打唔出：退還已消耗增益（連妖精龍金幣一併還原），唔可以白白蝕增益 */
   if(krakenSpent.length){krakenSpent.forEach(u=>{if(unitByUid(u.uid))u.buffs++});
@@ -7364,7 +7379,9 @@ window.useLegend=async function(pi){if(onlineGuest()){onlineSend({t:"intent",act
 window.equip=async function(gi,pi){if(onlineGuest()){onlineSend({t:"intent",act:"equip",gi});return}
  pi=pi||0;if(busy||G.turn!==pi||G.phase!=="main")return;busy=true;try{await equipGear(pi,P(pi).gear[gi],false)}finally{busy=false;render()}};
 window.gearAbility=async function(gi,pi){if(onlineGuest()){onlineSend({t:"intent",act:"gearAbility",gi});return}
- pi=pi||0;if(busy||G.turn!==pi||G.phase!=="main")return;const p=P(pi),g=p.gear[gi];
+ pi=pi||0;const p=P(pi),g=p.gear[gi];
+ const reactionSeal=g&&SEAL_DOMAINS[g.cardId];
+ if(busy||(!reactionSeal&&(G.turn!==pi||G.phase!=="main")))return;
  if(!g)return;busy=true;try{await runCancelable(pi,CARDS[g.cardId].zh+"異能",()=>useGearAbility(pi,g))}finally{busy=false;render()}};
 async function useGearAbility(pi,g){const p=P(pi),card=CARDS[g.cardId];
  const seals={ogn040:"Fury",ogn081:"Calm",ogn120:"Mind",ogn163:"Body",ogn204:"Chaos",ogn245:"Order"};
@@ -7384,6 +7401,20 @@ async function useGearAbility(pi,g){const p=P(pi),card=CARDS[g.cardId];
   return true}
  return false}
 /* ===== AI ===== */
+function aiCharmPlan(pi){
+ /* AI 傾城進攻用法：將敵方基地單位拉入自己有單位駐守、且總戰力
+    高過佢嘅戰場，開法術對決打贏佢（順便征服／守住戰場）。
+    冇必勝把握就唔拉，唔好送對方入場得分。 */
+ for(const bf of bfIdxs()){
+  const mine=bfUnits(bf,pi),foes=bfUnits(bf,opp(pi));
+  if(!mine.length||foes.length)continue;
+  const total=mine.reduce((x,u)=>x+might(u,"def"),0);
+  const cand=P(opp(pi)).units.filter(u=>u.loc==="base"&&might(u,"atk")<total)
+   .sort((a,b)=>might(b,"atk")-might(a,"atk"))[0];
+  if(cand)return{target:cand,dest:bf};
+ }
+ return null;
+}
 async function aiTurn(pi){if(typeof tutorial!=="undefined"&&tutorial&&tutorial.aiMode!=="full")
   return tutAiTurn(pi);
  const p=P(pi);await animSleep(260);
@@ -7423,12 +7454,19 @@ async function aiTurn(pi){if(typeof tutorial!=="undefined"&&tutorial&&tutorial.a
   p.trash.splice(p.trash.indexOf("unl025"),1);await pay(p,3,1,"Fury");
   p.playedThisTurn++;await playUnit(pi,"unl025","base",{});
   await afterPlayCard(pi,CARDS.unl025);log("AI 軍團：由棄牌區打出不滅軍團。")}
- /* 法術：解場優先，其次其他打得起嘅法術 */
+ /* 法術：解場優先，其次其他打得起嘅法術。增益法術（先發制人等）
+    留返法術對決先用，主階段唔好亂打（更加唔可以俾敵方單位）；
+    傾城只喺戰場有敵方單位時先打，拉佢返基地，唔好將基地敵方
+    單位送入戰場俾對方得分。 */
  guard=0;
  while(guard++<5&&!G.over){
   const spells=p.hand.filter(id=>CARDS[id].type==="spell"&&afford(id)&&
-   !["ogn080","sfd045","sfd136"].includes(id)&&
-   !CARDS[id].fx.some(f=>f.startsWith("counter"))&&!CARDS[id].fx.includes("riposte"));
+   !["ogn080","sfd045","sfd136","ogn082"].includes(id)&&
+   !CARDS[id].fx.some(f=>f.startsWith("counter"))&&!CARDS[id].fx.includes("riposte")&&
+   !CARDS[id].fx.some(f=>["buff5","buff2draw","enGarde","giveAssault2","giveAssault3","block","dangerZone","siphon"].includes(f))&&
+   !fxOps(CARDS[id],"sp").some(o=>/^(tempAny|tempFriendly|buffFriendly|giveAssault|giveGanking|giveShieldTank)/.test(o))&&
+   !(fxOps(CARDS[id],"sp").includes("moveEnemyBase")&&
+     !allUnits().some(u=>u.owner!==pi&&typeof u.loc==="number")&&!aiCharmPlan(pi)));
   if(!spells.length)break;
   const enemies=allUnits().filter(u=>u.owner!==pi&&typeof u.loc==="number");
   const removal=spells.find(id=>(FULL_SPELL[id]&&!["ogs011","ogs020","ogs015","ogs024"].includes(id))||CARDS[id].fx.some(f=>
@@ -7437,7 +7475,8 @@ async function aiTurn(pi){if(typeof tutorial!=="undefined"&&tutorial&&tutorial.a
   const pick=removal&&(enemies.length||difficulty==="hard")?removal:
    spells.find(id=>!CARDS[id].timing.includes("reaction"));
   if(!pick)break;
-  const target=enemies.sort((a,b)=>might(b)-might(a))[0];
+  const charmPlan=fxOps(CARDS[pick],"sp").includes("moveEnemyBase")?aiCharmPlan(pi):null;
+  const target=charmPlan?charmPlan.target:enemies.sort((a,b)=>might(b)-might(a))[0];
   const before=p.hand.length;
   await playCardFromHand(pi,pick,{target});
   if(p.hand.length>=before&&p.hand.includes(pick))break;

@@ -5,7 +5,7 @@
    URLs. This worker precaches the shell + .b64 payloads, serves .b64
    cache-first at runtime, and also answers any direct assets/* request
    (e.g. browser-fetched icons) by decoding the matching .b64. */
-const CACHE = "riftbound-practice-v1.9h-arcane-royal";
+const CACHE = "riftbound-practice-v1.9i-arcane-royal";
 const SHELL = [
   "./",
   "./index.html",

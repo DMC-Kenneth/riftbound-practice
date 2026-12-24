@@ -109,3 +109,6 @@ require('./scripts/check-builder-grid.cjs')
 require('./scripts/check-card-viewer.cjs')
 
 require('./scripts/check-correction-mode.cjs')
+
+require('./scripts/check-ai-spell-reports.cjs')
+require('./scripts/check-player-reports-2.cjs')
