@@ -5639,7 +5639,7 @@ async function battlefieldConquer(pi,bf){const p=P(pi),id=G.bfs[bf].id;
 }
 async function battlefieldHold(pi,bf){const p=P(pi),id=G.bfs[bf].id;
  switch(id){
-  case "ognbf275":spawnToken(pi,"recruit","base");break;
+  case "ognbf275":spawnToken(pi,"recruit","base");log("團結祭壇據守：在基地打出1戰力新兵。");break;
   case "ognbf281":if(!p.championZone){const champ=p.def.champion;
     if(p.trash.includes(champ)){p.trash.splice(p.trash.indexOf(champ),1);p.championZone=champ;
      log("聖塚：指定英雄返回英雄區。")}}break;
@@ -5650,7 +5650,7 @@ async function battlefieldHold(pi,bf){const p=P(pi),id=G.bfs[bf].id;
   case "unlbf207":{const t=await chooseUnit(pi,u=>u.loc===bf,"業餘排練廳：可將戰場上一名單位移動到其基地（取消唔用）");
     if(t)await moveUnitTo(pi,t,"base",{noShowdown:true});break}
   case "unlbf216":p.tempRepeatNext=true;
-    log("回音大廳：你下一個法術獲得重複（等同其費用）。");break;
+    log("皮城學院據守：你本回合下一個法術獲得重複（等同其基礎費用）。");break;
   case "unlbf219":p.vaultsTax=(p.vaultsTax||0)+1;
     log("海力亞秘庫：你本回合非衍生物單位打出費用增加1能量。");break;
  }
@@ -6425,8 +6425,8 @@ async function holdTriggers(pi,bf){const p=P(pi);
  await holdUnitTriggers(pi,bf);
  const bfId=G.bfs[bf].id;
  await execOps(pi,BFS[bfId].hold||[],null);
- if(bfId==="grove")drawCard(p);
- if(bfId==="startipped")channel(p,1,true);
+ if(bfId==="grove"){drawCard(p);log("神聖柳林據守：抽1張牌。")}
+ if(bfId==="startipped"&&await askYes(pi,"星芒峰","據守：休眠導引1符文？",true)){channel(p,1,true);log("星芒峰據守：休眠導引1符文。")}
  if(bfId==="plaza"&&bfUnits(bf,pi).length>=7){p.score=G.victory;log("大廣場：7名單位據守，直接獲勝！");checkWin()}
  await battlefieldHold(pi,bf);
  await brushSwapBack(pi,bf);
@@ -7581,19 +7581,13 @@ function parseDeckCode(s){try{return JSON.parse(decodeURIComponent(escape(atob(s
 教練 overlay 只係提示目標同下一步，唔改戰鬥畫面版面。
 進度存本機（同牌組儲存分開嘅 key），順序解鎖、完成咗可以重玩；
 教學唔影響正常模式嘅環境、牌組庫同連線。 */
-const TUT_KEY="fu-wen-zhan-chang-lian-xi:tutorial:v2";
-const TUT_KEY_V1="fu-wen-zhan-chang-lian-xi:tutorial:v1";
+const TUT_KEY="fu-wen-zhan-chang-lian-xi:tutorial:v3"; /* v3: 教學進度重置，舊 v1/v2 進度唔再讀 */
 let tutorial=null,tutTimer=null,tutCoachMin=false;
 let tutProgress={done:[]};
 function tutLoadProgress(){try{const raw=lsGet(TUT_KEY);
 if(raw){const d=JSON.parse(raw);
 if(d&&Array.isArray(d.done)){tutProgress.done=[...new Set(d.done.filter(n=>Number.isInteger(n)&&n>=0&&n<TUT_LEVELS.length))];return}}
-/* 舊十關進度遷移：對應課堂直接俾完成 */
-const raw1=lsGet(TUT_KEY_V1);
-if(raw1){const d=JSON.parse(raw1);
-if(d&&Array.isArray(d.done)){const map=["setup","runes","playunit","conquer","hold","combat","showdown","counter","equip","finalpoint"];
-tutProgress.done=[...new Set(d.done.map(n=>{const lv=TUT_LEVELS.find(l=>l.id===map[n]);return lv?lv.flatIdx:-1}).filter(n=>n>=0))].sort((a,b)=>a-b);
-if(tutProgress.done.length)tutSaveProgress()}}}catch(e){}}
+}catch(e){}}
 function tutSaveProgress(){lsSet(TUT_KEY,JSON.stringify({done:tutProgress.done,savedAt:Date.now()}))}
 tutLoadProgress();
 function tutUnlocked(i){return i===0||tutProgress.done.includes(i-1)||tutProgress.done.includes(i)}
