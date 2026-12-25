@@ -5752,7 +5752,7 @@ async function castSpell(pi,cardId,opts){opts=opts||{};const p=P(pi),card=CARDS[
  }
  if(spentE>=4)p.spentSpell4ThisTurn=true;
  /* 反制窗口 */
- const countered=await reactionWindow(pi,card);
+ const countered=await reactionWindow(pi,card,opts.target);
  if(countered){log(`「${card.zh}」被反制。`);
   p.nextSpellDiscount=0;p.nextSpellBonus=0;p.tempRepeatNext=false;
   if(countered.returnToHand){p.hand.push(cardId);log(`「${card.zh}」返回手牌。`)}
@@ -5838,15 +5838,15 @@ function hiddenReactionSpells(pi){return flippableHidden(pi).filter(h=>{
  return !(c.fx.includes("counterAny")||c.fx.includes("counterSmall")||
    c.fx.includes("riposte")||["ogn080","sfd045","sfd136","unl106","unl131","unl190"].includes(h.id))&&
   (c.type!=="spell"||reactionTargetOk(pi,h.id))})}
-async function reactionWindow(pi,card){
+async function reactionWindow(pi,card,target){
 const prevFocus=G.focus;
 G.focus={kind:"reaction",bf:G.combat?G.combat.bf:null,holder:opp(pi),passes:0,passedBy:null,stack:card.zh};
 render();
-try{return await reactionWindowInner(pi,card)}
+try{return await reactionWindowInner(pi,card,target)}
 finally{G.focus=prevFocus;render()}}
-async function reactionWindowInner(pi,card){const oi=opp(pi),o=P(oi);
+async function reactionWindowInner(pi,card,target){const oi=opp(pi),o=P(oi);
  if(o.cantPlay||o.cantPlaySpells||G.over)return false;
- const afford=id=>canPay(o,cardCost(o,CARDS[id]),cardPowerCost(o,CARDS[id]),powerDomain(CARDS[id]));
+ const afford=id=>canAffordCard(o,CARDS[id]);
  if(o.isAI){
   const counters=o.hand.filter(id=>isCounterSpell(id,card,oi));
   const hiddenCounters=flippableHidden(oi).filter(h=>isCounterSpell(h.id,card,oi));
@@ -5862,21 +5862,26 @@ return await resolveCounter(pi,card,choice,fromHidden)}
  const tried=new Set();
  while(true){
   const counters=o.hand.filter(id=>isCounterSpell(id,card,oi)&&afford(id));
+  const countersCant=o.hand.filter(id=>isCounterSpell(id,card,oi)&&!afford(id));
   const hiddenCounters=flippableHidden(oi).filter(h=>isCounterSpell(h.id,card,oi));
   const reactions=inTutorial?[]:playableReactionSpells(oi,card,tried);
   const hiddenReactions=inTutorial?[]:hiddenReactionSpells(oi)
    .filter(h=>!isCounterSpell(h.id,card,oi));
-  if(!counters.length&&!hiddenCounters.length&&!reactions.length&&!hiddenReactions.length)
+  if(!counters.length&&!countersCant.length&&!hiddenCounters.length&&!reactions.length&&!hiddenReactions.length)
    return false;
   const pickBtn=(val,id,label)=>`<button class="pickcard" onclick="answer('${val}')">
    <img src="${cardImg(CARDS[id])}" alt="${esc(CARDS[id].zh)}">
    <span class="plabel">${label}<br>${esc(CARDS[id].zh)}・${cardCost(o,CARDS[id])}費${cardPowerCost(o,CARDS[id])?"+"+cardPowerCost(o,CARDS[id])+"符能":""}</span></button>`;
    const choice=await askP(oi,`<div class="focusprompt">
 <div class="fp-head"><span class="fp-who">焦點喺你手</span><h3>反應窗口 — 打唔打？</h3></div>
-<p>${whoOf(P(pi))}打出「${card.zh}」：${esc(card.text)}</p>
+<p>${whoOf(P(pi))}打出「${card.zh}」${target&&unitByUid(target.uid)?`，目標：「${esc(unitName(target))}」（${target.owner===oi?"你嘅單位":"對方單位"}・${target.loc==="base"?"基地":BFS[G.bfs[target.loc].id].zh}・戰力${currentMight(target)}）`:""}：${esc(card.text)}</p>
 <p class="mut" style="line-height:1.6">焦點傳到你手：你可以喺佢結算之前打出一張反應法術，或者撳「傳遞焦點」唔打、俾佢照常結算。傳遞咗就唔會再問呢個窗口。</p>
   <div class="pickgrid">
   ${counters.map(id=>pickBtn("counter:"+id,id,"反制")).join("")}
+  ${countersCant.map(id=>{const c=CARDS[id],dom=powerDomain(c);
+   const why=readyRunes(o)+(o.energyPool||0)<cardCost(o,c)?"能量不足（要活躍符文）":
+    `缺${dom==="any"?"任意":(DOM[dom]||dom)}符能`;
+   return `<button class="pickcard" disabled style="opacity:.45"><img src="${cardImg(c)}" alt="${esc(c.zh)}"><span class="plabel">反制（${why}，打唔到）<br>${esc(c.zh)}・${cardCost(o,c)}費${cardPowerCost(o,c)?"+"+cardPowerCost(o,c)+"符能":""}</span></button>`}).join("")}
   ${hiddenCounters.map(h=>pickBtn("counterHidden:"+h.bf+":"+h.id,h.id,"翻開暗藏反制")).join("")}
   ${reactions.map(id=>pickBtn("react:"+id,id,"打出反應")).join("")}
   ${hiddenReactions.map(h=>pickBtn("reactHidden:"+h.bf+":"+h.id,h.id,"翻開暗藏反應")).join("")}
