@@ -34,5 +34,17 @@ run(`(async()=>{
  await resolveSpell(1,CARDS.ogs003,{target:foeWeak});
  assert.equal(foeWeak.damage,2,'AI hits preferred enemy');
  assert.equal(ownStrong.damage,0,'AI does not hit own unit');
+ // Reaction window: unaffordable Defy shown disabled with reason, not silent (Hang 2026-12-25)
+ reset();P(0).hand=['defy'];P(0).runes=[{domain:'Order',ready:true},{domain:'Order',ready:true}];
+ let seen='';askP=async(pi,html)=>{seen=html;return null};
+ const countered=await reactionWindow(1,CARDS.hiddenBlade);askP=oldAsk;
+ assert.equal(countered,false,'pass: spell resolves');
+ assert.ok(seen.includes('抗爭')&&seen.includes('缺止靜符能'),'window shows Defy disabled: missing Calm power');
+ // Reaction window shows spell target before player decides (Hang 2026-12-25 Smoke Screen)
+ reset();P(0).hand=['defy'];P(0).runes=[{domain:'Calm',ready:true},{domain:'Calm',ready:true}];
+ const victim=mk('watchful',0,0);
+ seen='';askP=async(pi,html)=>{seen=html;return null};
+ await reactionWindow(1,CARDS.smoke,victim);askP=oldAsk;
+ assert.ok(seen.includes('目標')&&seen.includes(unitName(victim)),'window names the target unit');
  console.log('optional choice checks passed');
 })()`);
