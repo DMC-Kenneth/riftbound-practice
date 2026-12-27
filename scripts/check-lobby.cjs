@@ -5,12 +5,12 @@ const net = require('../dist/online.js');
 /* 後端 URL 一處 config，wss */
 assert.equal(net.LOBBY_WS, 'wss://riftbound-lobby.riftbound-hk.workers.dev/lobby');
 /* preview 同正式隊列分開 */
-assert.equal(net.lobbyVerFor('/riftbound-practice/'), 'v2.0a');
-assert.equal(net.lobbyVerFor('/riftbound--practice-preview/'), 'v2.0a-preview');
-assert.notEqual(net.lobbyQueueKey('v2.0a', 'set3'),
-  net.lobbyQueueKey('v2.0a-preview', 'set3'));
-assert.notEqual(net.lobbyQueueKey('v2.0a', 'set2'),
-  net.lobbyQueueKey('v2.0a', 'set3'));
+assert.equal(net.lobbyVerFor('/riftbound-practice/'), 'v2.0b');
+assert.equal(net.lobbyVerFor('/riftbound--practice-preview/'), 'v2.0b-preview');
+assert.notEqual(net.lobbyQueueKey('v2.0b', 'set3'),
+  net.lobbyQueueKey('v2.0b-preview', 'set3'));
+assert.notEqual(net.lobbyQueueKey('v2.0b', 'set2'),
+  net.lobbyQueueKey('v2.0b', 'set3'));
 assert.equal(net.lobbyWaitText(0), '0:00');
 assert.equal(net.lobbyWaitText(65), '1:05');
 assert.equal(net.lobbyWaitText(600), '10:00');
@@ -29,7 +29,7 @@ assert(online.includes('lobbyStartPoll') && online.includes("/poll"));
 assert(app.includes('lobbyPillHtml()'));
 assert(app.includes('lobbyPlayHtml()'));
 assert(app.includes('lobbyEnvChanged()'));
-assert(index.includes('online.js?rev=v20a'));
+assert(index.includes('online.js?rev=v20b'));
 assert(index.includes('online.css?rev=net2'));
 
 /* Worker 原始碼（如存在）: origin 檢查、hibernation、訊息上限 */
