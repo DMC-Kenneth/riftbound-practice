@@ -76,6 +76,8 @@ function setup(){
 })().catch(e=>{console.error(e);process.exitCode=1});
 // Long-press enlarge wiring (mulligan + runtime pick screens)
 const mull=fs.readFileSync('dist/mulligan.js','utf8'),bridge=fs.readFileSync('dist/runtime/bridge.js','utf8');
-assert(mull.includes('hold-zoom')&&mull.includes('holdFired'),'mulligan hold-to-enlarge');
+const scene=fs.readFileSync('native-ui/interface.gd','utf8');
+assert(scene.includes('special.preview=state.cards')&&scene.includes('clock-press_time>.385')&&scene.includes('show_preview()'),'Godot hold-to-enlarge');
+assert(mull.includes('picks.length>2')&&mull.includes('new Set(picks).size')&&mull.includes('o.stage!=='),'opening validation');
 assert(bridge.includes('hold-zoom')&&bridge.includes('.pickcard')&&bridge.includes('.prep-card'),'runtime pick screens hold-to-enlarge');
 console.log('PASS hold-to-enlarge wiring: mulligan/sideboard/target/showdown picks');

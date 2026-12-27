@@ -4,6 +4,16 @@
 
 This is a non-commercial fan-made practice tool for personal use only. It is not an official product and is not affiliated with or endorsed by Riot Games. Riftbound and all related names, characters and card images are trademarks and copyright of Riot Games.
 
+## v2.0a · Arcane Royal
+
+[開始遊戲](https://dmc-kenneth.github.io/riftbound-practice/)
+
+- Godot 介面支援直向及橫向顯示。保留現有戰場佈局、AI 對戰、自組牌組與房間碼連線功能。
+- 無極道場包含七章共 21 課，修正多單位進攻、法術對決、重試與過關判定，並改善繁體中文排版。
+- 原有正式版的儲存鍵及網頁應用程式識別碼維持不變。私人預覽版的牌組如需轉移，請使用牌組備份碼。
+- 連線對戰雙方須使用相同版本。更新後可在開場或主頁下方確認版本號。
+- 技術說明及測試方法見 [NATIVE-UI.md](NATIVE-UI.md)。
+
 ## v1.4 · Arcane Royal
 
 同一 GitHub Pages 網址，以新版 3D 戰場、直／橫向 UX、自組牌組、第一至第三彈分類及修正版原規則引擎作預設入口。Godot Web 渲染與原 JavaScript 規則引擎整合，並非完整 native iOS/GDScript 移植。

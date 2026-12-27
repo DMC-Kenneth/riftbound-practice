@@ -2,10 +2,15 @@
    設定入面可以隨時再開嚟睇。新增更新時喺 CHANGELOG 最前加一項，
    id 用日期+序號，唔好重用舊 id。 */
 const CHANGELOG=[
+ {id:'2026-12-28-v2.0a',version:'v2.0a',date:'2026-12-28',items:[
+  '全新 Godot 介面支援直向與橫向顯示，並更新主頁、組牌及對戰動畫。',
+  '無極道場共設 21 課，改善進攻、焦點傳遞與暗藏牌的操作提示及過關判定。',
+  '修正長段落換行和間距，遊戲提示改用繁體中文書面語。'
+ ],footer:'連線對戰時，請雙方使用 v2.0a。'},
  {id:'2026-12-25-1',version:'v1.9n',date:'2026-12-25',items:[
-  '反應窗口會顯示法術目標：對方打出有目標嘅法術時，窗口會寫明目標單位（邊個嘅、喺邊個戰場、戰力幾多），你睇清楚先決定打唔打反應。',
-  '手上有反制牌但付唔起時，反應窗口會照彈出並顯示邊張打唔到、缺咩（能量不足定缺邊種符能），唔再靜默跳過；付唔付得起嘅判斷同時計埋印記同傳奇符能。'
- ],footer:'符文戰場繁中版現於12月25號正式登場，祝各位武運昌隆。'}
+  '對手施放指定目標的法術時，反應窗口會顯示目標單位的控制者、位置及戰力。',
+  '即使資源不足，反應窗口仍會顯示無法打出的反制牌，並列明缺少的能量或符能。計算可用資源時，也會包括印記及傳奇提供的符能。'
+ ],footer:'《符文戰場》繁體中文版於 12 月 25 日推出。'}
 ];
 const ANNOUNCE_SEEN='arcane-royal:announce-seen';
 function announceSeenId(){try{return localStorage.getItem(ANNOUNCE_SEEN)||''}catch(e){return ''}}
@@ -16,7 +21,7 @@ function showAnnouncement(){
   `<p><b>${a.version}</b> · ${a.date}</p>`+
   a.items.map(x=>`<p>・${escapeText(x)}</p>`).join('')+
   (a.footer?`<p style="margin-top:14px;text-align:center"><b>${escapeText(a.footer)}</b></p>`:'')+
-  btn(tr('知道啦','Got it'),'markAnnounceSeen();closeSheet()','gold'));
+  btn(tr('我知道了','Got it'),'markAnnounceSeen();closeSheet()','gold'));
 }
 function maybeShowAnnouncement(){
  if(CHANGELOG.length&&announceSeenId()!==CHANGELOG[0].id)showAnnouncement();

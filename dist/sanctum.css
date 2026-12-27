@@ -58,7 +58,6 @@
 #hud .hand button.picked{transform:translateY(-2.55cqh) scale(1.2);box-shadow:0 0 0 2px #82ebff,0 0 22px #44ccff}
 #hud .guide{top:2%;background:#0a182cf7;border-color:#d8b271;color:#ffe9bb}
 #battle .glowbox{z-index:8}
-@media (prefers-reduced-motion:reduce){#battle:after{animation:none}}
 #pieces.choosing .field span{opacity:0}
 #pieces .spot span{padding:4px 6px;white-space:normal;line-height:1.16}
 #pieces .field span{font-size:clamp(11px,min(3.25cqw,5.15cqh),19px);letter-spacing:.02em}

@@ -42,7 +42,7 @@ async function importLegacyDecks(manual=false){
  // Recheck after async read so a just-created deck is not overwritten.
  if(!manual){try{if(localStorage.getItem(PREVIEW_STORE))return}catch(e){return}}
  const added=mergeClassicCopies(selected,myDecks);
- if(!added.length){if(manual)notify(tr('冇需要匯入嘅舊版牌組；可使用備份碼。','No new classic decks; you can use a backup code.'));return}
+ if(!added.length){if(manual)notify(tr('沒有需要匯入的舊版牌組；可使用備份碼。','No new classic decks; you can use a backup code.'));return}
  myDecks.push(...added);persistCustom();
  if(page==='home'||page==='decks'||manual){if(manual)go('decks');else render()}
  notify(storageOK?tr('已匯入 '+added.length+' 副舊版牌組（原版保留）','Imported '+added.length+' classic deck copies'):tr('儲存受限，請匯出備份碼','Storage limited; export a backup code'));
