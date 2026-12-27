@@ -1,9 +1,9 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const {execFileSync}=require('child_process');
-assert.equal(fs.readFileSync('VERSION','utf8').trim(),'v1.4');
+assert.equal(fs.readFileSync('VERSION','utf8').trim(),'v2.0a');
 assert(fs.readFileSync('legacy.html').equals(execFileSync('git',['show','755e071:index.html'],{maxBuffer:5e6})));
 assert(fs.readFileSync('manifest.webmanifest').equals(execFileSync('git',['show','755e071:manifest.webmanifest'],{maxBuffer:5e6})));
-assert(fs.readFileSync('sw.js','utf8').includes('riftbound-practice-v1.4-arcane-royal'));
+assert(fs.readFileSync('sw.js','utf8').includes('riftbound-practice-v2.0a-godot-release'));
 const root=fs.readFileSync('index.html','utf8');
 assert(root.includes('<base href="./dist/">'));
 for(const [,path] of root.matchAll(/(?:src|href)="([^"]+)"/g)){
@@ -30,3 +30,15 @@ let level=3,me=0,foe=1,page='home';const render=()=>{},notify=()=>{},tr=(a,b)=>a
  console.log('PASS original loader + manifest unchanged; same-root asset paths; classic deck copy + duplicate protection')
 })().catch(e=>{console.error(e);process.exitCode=1})
 `,{...ctx,process})
+
+// Confirm the public entry matches the tested bundle, including subpath resolution.
+const version=fs.readFileSync('VERSION','utf8').trim();
+const shell=vm.runInNewContext(fs.readFileSync('sw.js','utf8').split('const MIME')[0]+';SHELL');
+assert.equal(new Set(shell).size,shell.length);
+for(const asset of shell)assert(fs.existsSync(asset.split('?')[0]),asset);
+assert.equal(root.replace('<base href="./dist/">','').trim(),fs.readFileSync('dist/index.html','utf8').trim());
+assert(root.includes(version+'</title>'));
+assert(fs.readFileSync('dist/online.js','utf8').includes("NET_VER='"+version+"'"));
+assert(fs.readFileSync('dist/godot-native.js','utf8').includes("notice:t('"+version+'  ·  非官方'));
+assert.equal(vm.runInNewContext(fs.readFileSync('dist/announce.js','utf8').split('const ANNOUNCE_SEEN')[0]+';CHANGELOG[0].version'),version);
+console.log('PASS release entries, cache paths, lobby, Godot and announcement versions');

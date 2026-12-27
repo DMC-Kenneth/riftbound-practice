@@ -16,10 +16,14 @@ var enemy_fields := 0
 var handle
 var host
 var running := true
+var flow=preload("res://flow.gd").new()
 var time := 0.0
 var tween: Tween
 
 func _ready():
+	var overlay=CanvasLayer.new()
+	add_child(overlay)
+	overlay.add_child(flow)
 	var world := WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -74,6 +78,11 @@ func event(args):
 	if op=="hide" or op=="show":
 		running=op=="show"
 		RenderingServer.set_render_loop_enabled(running)
+		if not running:
+			flow.waves.clear()
+			flow.queue_redraw()
+			if tween:tween.kill()
+			flash.light_energy=0.0
 		return
 	if op=="live_rules":
 		for jewel in jewels:
@@ -91,6 +100,8 @@ func event(args):
 			jewel.visible=false
 		return
 	var scale_x := portrait_crop if portrait_crop>0.0 else 1.0
+	flow.burst(op,Vector2(640+float(args[1])*scale_x*40,300+float(args[2])*40))
+	if op.begins_with("turn"):return
 	flash.position=Vector3(float(args[1])*scale_x,2.3,float(args[2]))
 	flash.light_color=Color("#e093ff") if op=="spell" else Color("#76ffed")
 	if tween: tween.kill()
@@ -102,6 +113,7 @@ func _process(delta):
 	if not running: return
 	time+=delta
 	for i in stones.size():
+		if not stones[i].is_visible_in_tree():continue
 		stones[i].mesh.material.emission_energy_multiplier = 1.15+sin(time*2.0+i)*.38
 	cyan.light_energy=1.45+sin(time*1.5)*.32+float(ally_fields)*.30+(0.45 if active_player==0 else 0.0)+(0.45 if focus_player==0 else 0.0)
 	violet.light_energy=1.45+cos(time*1.2)*.32+float(enemy_fields)*.30+(0.45 if active_player==1 else 0.0)+(0.45 if focus_player==1 else 0.0)

@@ -37,7 +37,7 @@ for(const [id,off] of Object.entries(OFFICIAL)){
  // validate in its own environment (banned precon exception applies)
  // formatEnv is module-scoped; validateDeck uses current env (set3 default in catalog)
  const errs=validateDeck(r);
- assert.deepEqual(errs.filter(e=>!e.includes('唔可以用')),[],id+' validation (non-env): '+errs);
+ assert.deepEqual(errs.filter(e=>!e.includes('不可用')),[],id+' validation (non-env): '+errs);
 }
 // Jinx banned cards kept exact, exception only for official record
 const jinx=DECKS.find(d=>d.id==='jinx');

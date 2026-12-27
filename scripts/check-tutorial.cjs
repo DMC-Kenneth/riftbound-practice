@@ -43,8 +43,38 @@ console.log('PASS VN dialogue art + exact guided highlight targets');
 
 /* Next-lesson navigation regression: progress persistence + host/runtime sync. */
 assert(bridge.includes('TUT_STORE_KEYS')&&bridge.includes('tutLoadProgress()'),'tutorial progress persistence restored in bridge');
-assert(bridge.includes('tutSaveProgress()'),'bypass unlock saved');
+assert(!bridge.includes('tutProgress.done.push(idx-1)')&&bridge.includes('!tutUnlocked(idx)'),'replay must not award previous lessons');
 assert(tut.includes('guideIdx=game.tutorial.idx'),'host guideIdx syncs with runtime lesson （下一課/重玩）');
 const duel=fs.readFileSync('dist/duel.js','utf8');
 assert(duel.includes("wasTut")&&duel.includes("go('learn')"),'tutorial exit returns to lesson list');
 console.log('PASS tutorial next/replay/list navigation + progress persistence');
+
+/* Read the engine's own lesson data without starting a match. */
+const vm=require('node:vm');
+const chapters=vm.runInNewContext(orig.slice(orig.indexOf('const TUT_CHAPTERS='),orig.indexOf('function tutChapterDone('))+'TUT_CHAPTERS');
+const dialogue=vm.runInNewContext(bridge.slice(bridge.indexOf('const partnerQuestions='),bridge.indexOf('function tutDlgRender'))+'tutDlgLines',{text:s=>s.replace(/<[^>]+>/g,'')});
+let pages=0;
+for(const ch of chapters)for(const lesson of ch.lessons){
+ const lines=dialogue(lesson,ch);
+ assert(lines.some(l=>l.who==='garen'&&l.t!==lesson.sub),lesson.id);
+ assert(lines.some(l=>l.who==='yi'),lesson.id);
+ for(const l of lines){
+  assert(l.t.trim().length&&l.t.length<=54&&!l.t.includes('<'),lesson.id+' '+l.t);
+  pages++;
+ }
+}
+const panel=fs.readFileSync('dist/royal/panels.js','utf8');
+assert(panel.includes('storyNext:goal?opts[0]')&&panel.includes('storyPrev:i?'));
+const native=fs.readFileSync('dist/godot-native.js','utf8');
+const makeCourse=vm.runInNewContext(tut.slice(tut.indexOf('const TUT_CATALOG='),tut.indexOf('/* Guided proof'))+
+ '(done,studyChapter)=>{const tutProgressNew=()=>done,t=a=>a,url=a=>a,m={};'+native.split("if(s==='learn'){")[1].split("if(s==='online')")[0].split('const done=tutProgressNew(),')[1].replace(/^n=/,'const n=').trim().slice(0,-1)+';return m}');
+for(let idx=0;idx<=21;idx++){
+ const completed=Array.from({length:idx},(_,i)=>i);
+ assert.equal(makeCourse(completed,-1).next,idx%21);
+ const rows=chapters.flatMap((_,i)=>makeCourse(completed,i).chaptersList);
+ assert.equal(rows.length,21);
+ rows.forEach((row,i)=>{
+  assert.equal(row.blocked,i>idx);assert.equal(row.complete,i<idx);assert.equal(row.active,i===idx)
+ })
+}
+console.log('PASS '+pages+' dialogue pages, both speakers and 22 course progress states');

@@ -6,7 +6,7 @@ assert(!app.includes("username='Kenneth'"), 'Kenneth must not be the default');
 assert(app.includes("username='Player'"));
 const head = app.slice(app.indexOf('let page='), app.indexOf('const tr='));
 function loadProfile(store) {
-  const ctx = { localStorage: { getItem: k => store.get(k) || null, setItem: (k, v) => store.set(k, v) }, console };
+  const ctx = { DECKS: [{id:'vex'}], localStorage: { getItem: k => store.get(k) || null, setItem: (k, v) => store.set(k, v) }, console };
   vm.runInNewContext(head + ';globalThis.__u=username;globalThis.__p=persistProfile;globalThis.__set=(n,a)=>{username=n;avatar=a;persistProfile()}', ctx);
   return ctx;
 }
