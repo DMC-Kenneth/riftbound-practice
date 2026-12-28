@@ -119,3 +119,4 @@ require('./scripts/check-optional-choices.cjs')
 require('./scripts/check-editor-keyboard.cjs')
 
 require('./scripts/check-broker.cjs')
+require('./scripts/check-chain-control-repeat.cjs')
