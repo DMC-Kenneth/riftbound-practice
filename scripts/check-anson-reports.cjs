@@ -1,6 +1,6 @@
 if(!process.env.ANSON_TEST_CHILD){require('node:child_process').execFileSync(process.execPath,[__filename],{env:{...process.env,ANSON_TEST_CHILD:'1'},stdio:'inherit'});module.exports={};return;}
 const {run}=require('./runtime-fixture.cjs');
-(async()=>{await run(`askP=async()=>true;askYes=async()=>true;const chk=(c,m)=>{if(!c)throw new Error(m||'chk')};chk.strictEqual=(a,b,m)=>{if(a!==b)throw new Error((m||'strictEqual')+': '+a+' !== '+b)};chk.deepStrictEqual=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m||'deepStrictEqual')};(async()=>{
+(async()=>{await run(`askP=async(pi,html)=>String(html).includes("answer('pass')")?'pass':ask(html);askYes=async()=>true;const chk=(c,m)=>{if(!c)throw new Error(m||'chk')};chk.strictEqual=(a,b,m)=>{if(a!==b)throw new Error((m||'strictEqual')+': '+a+' !== '+b)};chk.deepStrictEqual=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m||'deepStrictEqual')};(async()=>{
  const mk=(cardId,loc,owner)=>{const u={uid:uidSeq++,cardId,owner,loc,ready:true,damage:0,buffs:0,temp:0,equip:0,stunned:false};P(owner).units.push(u);return u};
  const reset=()=>{auditReset(true);G.players.forEach(p=>{p.units=[];p.gear=[];p.hand=[];p.trash=[];p.powerPool={};p.powerPoolSpell=0;p.powerPoolGear=0;p.legendReady=true});G.combat=null;difficulty='normal';G.turn=0;G.phase='main'};
  // R-XXBX4DVW: AI has no unit, En Garde is not playable in showdown and AI passes.
@@ -29,7 +29,7 @@ const {run}=require('./runtime-fixture.cjs');
  const watcher=mk('ogn116',1,0),scout=mk('sfd037',1,1),yi=mk('ogs009',1,1);
  scout.temp=-3;yi.temp=-3;
  let picks=[yi.uid,scout.uid];askP=async()=>picks.shift();
- await combat(0,1);askP=async()=>true;
+ await combat(0,1);askP=async(pi,html)=>String(html).includes("answer('pass')")?'pass':ask(html);
  chk(!unitByUid(scout.uid),'scout dies');
  chk(!unitByUid(yi.uid),'Yi must not gain lone-defender bonus mid-cleanup and survive');
  chk.strictEqual(watcher.loc,1,'attacker conquers after both defenders die');

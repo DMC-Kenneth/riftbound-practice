@@ -29,3 +29,10 @@ nav{display:flex;justify-content:space-around;padding:6px 5px calc(6px + var(--b
 @media(max-height:560px) and (orientation:landscape){.play .page{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-content:start}.play .section{grid-column:1/3;margin-bottom:8px}.play .page .stack{gap:6px}.play .versus{width:100%;max-width:288px;margin:0 auto}.play .page .stack small{line-height:1.3}.play .page .stack button{min-height:37px}.deck{min-height:153px}.play .page{padding-inline:5%!important}.play .page .stack b{display:none}}
 @media(max-width:380px){.profile b{max-width:120px}.home .title h1{font-size:28px}.home .choice strong{font-size:20px}.grid{gap:9px}.deck b{font-size:14px}}
 .edit .page{display:flex;flex-direction:column;padding-bottom:8px;overflow:hidden}.edit .page>.row,.edit .page>.section,.edit .page>.stick{flex:none}.edit .cardgrid{overflow-y:auto;min-height:0;overscroll-behavior:contain;grid-auto-rows:max-content;padding-bottom:10px}.edit .cardgrid button{min-width:0}.edit .stick{position:static;padding-bottom:0}.decks .grid{row-gap:17px}.edit .icon{display:flex;align-items:center;justify-content:center}
+
+/* 文字選取修正：遊戲 UI 全域唔俾選取/長按 callout，輸入位保留 */
+html,body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+img{-webkit-user-drag:none;user-drag:none}
+input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+::selection{background:transparent}
+input::selection,textarea::selection{background:rgba(200,170,110,.45)}

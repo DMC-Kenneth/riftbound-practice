@@ -9,7 +9,7 @@ const run=code=>vm.runInContext(code,context,{filename:'fixture.js'});
 run(`
 render=()=>{}; animSpeed="instant";animSleep=async()=>{};sfx=()=>{};auInit=()=>{};
 fxDrawFlight=()=>{};fxPlayFlight=async()=>({});fxPhaseBanner=()=>{};fxFocusPass=()=>{};fxScoreFloat=()=>{};fxDamageNum=()=>{};fxFly=()=>{};fxSpellToTrash=()=>{};playCutscene=async()=>{};showPlayFx=()=>{};playFromRect=()=>null;broadcastPlayFx=()=>{};showToast=()=>{};
-ask=async html=>{let m=String(html).match(/answer\(([^)]+)\)/);if(!m)return null;let v=m[1];if(v==="true")return true;if(v==="false")return false;if(/^['"]/.test(v))return v.slice(1,-1);if(v==="null")return null;return Number(v)||null};
+ask=async html=>{let m=String(html).match(/answer\\(([^)]+)\\)/);if(!m)return null;let v=m[1];if(v==="true")return true;if(v==="false")return false;if(/^['"]/.test(v))return v.slice(1,-1);if(v==="null")return null;return Number(v)||null};
 askP=async(pi,html)=>ask(html);
 const auditCards=Object.values(CARDS);
 const basicUnits=auditCards.filter(c=>c.type==="unit"&&!c.fx.length);

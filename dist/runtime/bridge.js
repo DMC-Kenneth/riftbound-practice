@@ -1,3 +1,8 @@
+/* 文字選取修正：非輸入元素禁止瀏覽器選取/長按選單，輸入位照常 */
+(()=>{const editable=t=>t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]');
+document.addEventListener('selectstart',e=>{if(!editable(e.target))e.preventDefault()});
+document.addEventListener('contextmenu',e=>{if(!editable(e.target))e.preventDefault()});
+document.addEventListener('dragstart',e=>{if(e.target&&e.target.tagName==='IMG')e.preventDefault()});})();
 /* The v1.3 rule runtime owns all decisions. The host owns presentation only. */
 (()=>{
 'use strict';
