@@ -117,3 +117,5 @@ require('./scripts/check-ai-assign.cjs')
 require('./scripts/check-azir-weaponmaster.cjs')
 require('./scripts/check-optional-choices.cjs')
 require('./scripts/check-editor-keyboard.cjs')
+
+require('./scripts/check-broker.cjs')

@@ -72,5 +72,44 @@ run(`
  assert(p.hand.includes(dmg.id)&&!p.trash.includes(dmg.id),'damage spell refunded');
  assert.equal(p.runes.filter(r=>r.ready).length,readyBefore,'runes refunded for damage spell');
  console.log('PASS generic targeted spell cancel refunds ('+dmg.id+')');
+
+ // D) R-BJG6CZDE: cancelling a showdown spell must NOT count as played/pass
+ //    (Core Rules 347) — focus prompt returns, player may then pass explicitly.
+ function showdownSetup(){
+  const p=setup();
+  p.hand=['punchFirst','discipline'];
+  p.runes=[{domain:'Body',ready:true},{domain:'Body',ready:true},{domain:'Body',ready:true},
+           {domain:'Calm',ready:true},{domain:'Calm',ready:true}];
+  p.units=[{uid:9101,cardId:'watchful',owner:0,loc:0,ready:false,damage:0,buffs:0,temp:0,equip:0,stunned:false}];
+  G.combat={bf:0,attacker:0,defender:1};
+  return p;
+ }
+ p=showdownSetup();
+ answers.push('punchFirst',null,'pass'); // pick spell, cancel target, then pass
+ let acted=await showdownAction(0,0,0);p=G.players[0];
+ assert.equal(acted,false,'cancel then explicit pass = pass, not played');
+ assert.equal(p.playedThisTurn,0,'cancelled showdown spell not counted as played');
+ assert(p.hand.includes('punchFirst')&&!p.trash.includes('punchFirst'),'spell refunded to hand');
+ assert.equal(prompts.filter(h=>h.includes('法術對決')).length,2,'focus prompt shown again after cancel');
+ console.log('PASS showdown cancel keeps focus (R-BJG6CZDE)');
+
+ // E) After cancelling, player can still play another card with the same focus
+ p=showdownSetup();
+ answers.push('punchFirst',null,'discipline',9101);
+ acted=await showdownAction(0,0,0);p=G.players[0];
+ assert.equal(acted,true,'second card played with same focus');
+ assert(p.hand.includes('punchFirst'),'cancelled spell still in hand');
+ assert(p.trash.includes('discipline'),'discipline resolved');
+ assert.equal(p.units.find(u=>u.uid===9101).temp,2,'discipline buff applied');
+ console.log('PASS showdown cancel then play another card');
+
+ // F) Cancelling a hidden spell flip also keeps focus and restores the hidden card
+ p=showdownSetup();p.hand=[];p.hidden={0:['discipline']};
+ answers.push('hidden:0:discipline',null,'pass');
+ acted=await showdownAction(0,0,0);p=G.players[0];
+ assert.equal(acted,false,'hidden cancel then pass = pass');
+ assert.equal(p.playedThisTurn,0,'hidden cancel not counted as played');
+ assert.deepEqual(hiddenIds(p,0),['discipline'],'hidden card restored');
+ console.log('PASS hidden spell cancel keeps focus');
 })().then(()=>console.log('charm/cancel checks passed')).catch(e=>{console.error(e);process.exit(1)});
 `);

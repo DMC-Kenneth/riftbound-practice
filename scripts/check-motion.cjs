@@ -49,7 +49,7 @@ assert(!duel.includes("pieces.append(f)"));assert(duel.includes('pieces.parentNo
 assert(duel.includes('cancelAnimationFrame(drag.raf)'));
 for(const f of ['dist/index.html','index.html']){
  const html=read(f);assert(html.indexOf('royal/motion.js?rev=v20a')>0);
- assert(html.indexOf('royal/motion.js')<html.indexOf('duel.js?rev=v20b'));
+ assert(html.indexOf('royal/motion.js')<html.indexOf('duel.js?rev=v20c'));
 }
 for(const f of ['dist/royal/render.js','native-ui/interface.gd']){
  const gfx=read(f);assert(gfx.includes('1e3044fa'));assert(!gfx.includes('138783c0'))

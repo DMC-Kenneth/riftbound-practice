@@ -56,6 +56,29 @@ run(`
  assert(prompts.some(h=>h.includes('迅捷蟹亡語')&&h.includes('警戒哨兵')&&h.includes('先發制人')&&h.includes('傾城')&&h.includes('知道')),
   'Scuttle Crab deathknell popup shows opponent hand and hidden card');
  assert(G.log.some(l=>l.includes('對手手牌')),'reveal is also logged');
+ // Combat Experience (R-X48C5X2Y): AI must not buff the player's unit in a
+ // showdown when it has no unit at that battlefield, nor in main phase.
+ for(const id of ['unl031','unl046','ogn207','unl095','unl155']){
+  reset();P(1).hand=[id];mk('watchful','base',1);const foeB=mk('watchful',0,0);
+  const acted=await aiShowdown(1,0);
+  assert(!acted&&P(1).hand.includes(id),'AI keeps '+id+' in showdown with no own unit there');
+  assert.equal(foeB.temp,0,'enemy unit not buffed by '+id+' in showdown');
+ }
+ reset();P(1).hand=['unl031'];mk('watchful','base',1);const foeC=mk('watchful',0,0);
+ await aiTurn(1);
+ assert(P(1).hand.includes('unl031'),'AI keeps Combat Experience in main phase');
+ assert.equal(foeC.temp,0,'enemy unit not buffed by Combat Experience in main phase');
+ // Direct cast with enemy preferred target still buffs AI's own unit.
+ reset();P(1).hand=['unl031'];const mineB=mk('watchful',0,1);const foeD=mk('watchful',0,0);
+ await playCardFromHand(1,'unl031',{target:foeD});
+ assert.equal(mineB.temp,1,'AI Combat Experience buffs its own unit');
+ assert.equal(foeD.temp,0,'AI Combat Experience does not buff enemy');
+ // Showdown: AI does use it to save its own losing unit.
+ reset();P(1).hand=['unl031'];const mineC=mk('watchful',0,1);const foeE=mk('watchful',0,0);foeE.buffs=1;
+ const acted2=await aiShowdown(1,0);
+ assert(acted2&&!P(1).hand.includes('unl031'),'AI casts Combat Experience in showdown to help own unit');
+ assert.equal(mineC.temp,1,'own unit gets +1 in showdown');
+ assert.equal(foeE.temp,0,'enemy unit gets nothing in showdown');
  console.log('ai spell / charm / scuttle reveal checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 `);

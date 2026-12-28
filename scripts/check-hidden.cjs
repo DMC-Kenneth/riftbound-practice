@@ -14,7 +14,7 @@ const code=[
  section('async function aiShowdown(','/* ===== 牌組驗證'),
 ].join('\n');
 function setup(){
- const players=[0,1].map(i=>({units:[],hidden:{},hiddenSince:{},trash:[],hand:[],isAI:i===1,score:0}));
+ const players=[0,1].map(i=>({units:[],hidden:{},hiddenSince:{},trash:[],hand:[],isAI:i===1,score:0,playedThisTurn:0}));
  const G={bfs:[{id:'arena',controller:0},{id:'arena2',controller:null}],turn:0,turnNo:2,first:0,over:false,focus:null,combat:{bf:0,attacker:1}};
  const P=i=>players[i],opp=i=>1-i;
  const bfUnits=(b,i)=>P(i).units.filter(u=>u.loc===b);
@@ -30,7 +30,7 @@ function setup(){
   protectedFromChoice:()=>false,might:u=>u.might||1,
   playableInShowdown:()=>[],bfMight:(b,i)=>bfUnits(b,i).reduce((t,u)=>t+(u.might||1),0),reactionTargetOk:()=>true,
   askP:async(pi,html)=>{prompts.push(html);return answerChoice},
-  playHidden:async(pi,bf,id)=>{flipped.push([pi,bf,id])},
+  playHidden:async(pi,bf,id)=>{flipped.push([pi,bf,id]);players[pi].playedThisTurn++;return true},
   playCardFromHand:async()=>true,log(){},render(){},
   difficulty:'normal',tutorial:undefined,
   setAnswer:v=>{answerChoice=v}};
