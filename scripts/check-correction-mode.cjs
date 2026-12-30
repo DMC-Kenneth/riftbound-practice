@@ -11,7 +11,7 @@ assert(index.includes('correct.js?rev=v20a')&&index.includes('correct.css?rev=ap
 assert(duel.includes("btn(glyph('flag'),'correctOpen()'"),'HUD flag button opens correction mode');
 assert(duel.includes('半自動糾正（標記判錯/改局面）'),'duel menu entry');
 assert(app.includes('corrReportsSheet()')&&app.includes('我提交的報告'),'settings reports entry');
-assert(runtimeIndex.includes('bridge.js?rev=v20e')&&duel.includes("runtime/index.html?rev=v20e"),'bridge cache rev bumped');
+assert(runtimeIndex.includes('bridge.js?rev=v20e')&&duel.includes("runtime/index.html?rev=v20f"),'bridge cache rev bumped');
 
 // bridge 修正入口：guard（連線/教學/結算/非主階段）＋全部操作種類
 assert(bridge.includes('correct(op){'),'bridge exposes correct()');

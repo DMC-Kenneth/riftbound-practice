@@ -47,7 +47,7 @@ assert.throws(()=>net.netSerializeMsg({t:'x',data:'y'.repeat(1000000)}),
 /* 檔案接線 */
 const index=fs.readFileSync('index.html','utf8');
 for(const f of ['online.css?rev=net2','peerjs.min.js?rev=net1',
- 'online.js?rev=v20e','app.js?rev=v20e','duel.js?rev=v20e'])
+ 'online.js?rev=v20f','app.js?rev=v20f','duel.js?rev=v20f'])
  assert(index.includes(f),'index loads '+f);
 new vm.Script(fs.readFileSync('dist/peerjs.min.js','utf8'));
 assert(fs.statSync('dist/peerjs.min.js').size>50000,'peerjs local file');
@@ -62,7 +62,7 @@ for(const s of ['netCreateRoom','netJoinRoom','netStartMatch','netToggleReady',
 assert(!online.includes('openClassic'),'online page never jumps to legacy');
 const duel=fs.readFileSync('dist/duel.js','utf8');
 for(const s of ['netEngineReady','netBattleLeft','netConcede','netChatSheet',
- 'runtime/index.html?rev=v20e'])
+ 'runtime/index.html?rev=v20f'])
  assert(duel.includes(s),'duel.js has '+s);
 const bridge=fs.readFileSync('dist/runtime/bridge.js','utf8');
 for(const s of ['startOnlineHost','startOnlineGuest','beginOnlineMatch',

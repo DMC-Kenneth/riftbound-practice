@@ -1,12 +1,12 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const {execFileSync}=require('child_process');
-assert.equal(fs.readFileSync('VERSION','utf8').trim(),'v2.0e');
+assert.equal(fs.readFileSync('VERSION','utf8').trim(),'v2.0f');
 let haveBase=true;try{execFileSync('git',['cat-file','-e','755e071^{commit}'],{stdio:'ignore'})}catch{haveBase=false}
 if(haveBase){
  assert(fs.readFileSync('legacy.html').equals(execFileSync('git',['show','755e071:index.html'],{maxBuffer:5e6})));
  assert(fs.readFileSync('manifest.webmanifest').equals(execFileSync('git',['show','755e071:manifest.webmanifest'],{maxBuffer:5e6})));
 }else console.log('SKIP legacy/manifest vs 755e071: base commit object not in this clone (shallow)');
-assert(fs.readFileSync('sw.js','utf8').includes('riftbound-practice-v2.0e-godot-release'));
+assert(fs.readFileSync('sw.js','utf8').includes('riftbound-practice-v2.0f-godot-release'));
 const root=fs.readFileSync('index.html','utf8');
 assert(root.includes('<base href="./dist/">'));
 for(const [,path] of root.matchAll(/(?:src|href)="([^"]+)"/g)){

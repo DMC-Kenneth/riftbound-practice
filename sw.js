@@ -5,7 +5,7 @@
    URLs. This worker precaches the shell + .b64 payloads, serves .b64
    cache-first at runtime, and also answers any direct assets/* request
    (e.g. browser-fetched icons) by decoding the matching .b64. */
-const CACHE = "riftbound-practice-v2.0e-godot-release";
+const CACHE = "riftbound-practice-v2.0f-godot-release";
 const SHELL = [
   "./",
   "./index.html",
@@ -16,7 +16,7 @@ const SHELL = [
   "./dist/tutorial.css?rev=v20a",
   "./dist/sanctum.css?rev=v20a",
   "./dist/godot-native.css?rev=v20a",
-  "./dist/godot-native.js?rev=v20e",
+  "./dist/godot-native.js?rev=v20f",
   "./dist/godot-ui.html?rev=v20e",
   "./dist/sanctum-ui.pck?rev=v20a",
   "./dist/royal/legends-wide.webp?rev=v20a",
@@ -38,17 +38,17 @@ const SHELL = [
   "./dist/royal/garen.webp",
   "./dist/royal/Sans.otf",
   "./dist/royal/Serif.otf",
-  "./dist/app.js?rev=v20e",
+  "./dist/app.js?rev=v20f",
   "./dist/release.js?rev=v20a",
   "./dist/forge.js?rev=responsive5",
   "./dist/kernel.bin",
   "./dist/mulligan.js?rev=v20a",
   "./dist/royal/motion.js?rev=v20a",
-  "./dist/duel.js?rev=v20e",
+  "./dist/duel.js?rev=v20f",
   "./dist/correct.js?rev=v20a",
   "./dist/live-rules.css?rev=v20a",
-  "./dist/runtime/index.html?rev=v20e",
-  "./dist/runtime/original.js?rev=v20d",
+  "./dist/runtime/index.html?rev=v20f",
+  "./dist/runtime/original.js?rev=v20f",
   "./dist/runtime/bridge.js?rev=v20e",
   "./dist/art/icon-192.png?rev=icon1",
   "./dist/art/icon-192.png",
@@ -60,11 +60,11 @@ const SHELL = [
   "./dist/catalog.js?rev=v20a",
   "./dist/builder.js?rev=v20a",
   "./dist/variants.js?rev=var1",
-  "./dist/announce.js?rev=v20e",
+  "./dist/announce.js?rev=v20f",
   "./dist/runes.js?rev=arcane5",
   "./dist/audio.js?rev=v20e",
   "./dist/peerjs.min.js?rev=net1",
-  "./dist/online.js?rev=v20e",
+  "./dist/online.js?rev=v20f",
   "./dist/stats.js?rev=stats1",
   "./dist/runtime/original.css?rev=v20e",
   "./dist/runtime/bridge.css?rev=v20e",
