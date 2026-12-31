@@ -197,3 +197,5 @@ body.match.portrait-match #hud .feed span{
 #pieces .unit-def,#pieces .unit-atk{font:700 10px/1.1 sans-serif;padding:2px;border-radius:4px;font-style:normal;white-space:nowrap}
 #pieces .unit-def{background:#1e3a5f;color:#bdefff;border:1px solid #7ddcff88}
 #pieces .unit-atk{background:#5f2a1e;color:#ffd9b8;border:1px solid #ffb87888}
+/* 移動選取：目的地 spot 蓋住成個戰場／基地，唔俾自己單位浮上面就加選唔到另一處單位（混合來源移動 144.3） */
+#pieces.move-choosing .piece[data-owner="0"][data-uid]{z-index:9}

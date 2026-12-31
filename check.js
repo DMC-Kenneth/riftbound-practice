@@ -122,3 +122,5 @@ require('./scripts/check-broker.cjs')
 require('./scripts/check-chain-control-repeat.cjs')
 require('./scripts/check-phoenix-spell-kill.cjs')
 require('./scripts/check-reveal-duplicates.cjs')
+
+require('./scripts/check-forge-gauntlets-move.cjs')
