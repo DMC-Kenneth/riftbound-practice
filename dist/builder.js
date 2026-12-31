@@ -177,7 +177,7 @@ function pickRunes(){
 function adjustRune(k,d){draft.runes[k]=Math.max(0,Math.min(12,(draft.runes[k]||0)+d));pickRunes()}
 function pickFields(){
  const a=Object.entries(BFS).filter(([id,c])=>inEnvBF(c)&&id!=='baronpit'&&id!=='brushbf')
- sheet(tr('戰場','Battlefields')+' '+draft.bfs.length+'/3','<div class="builder-select-grid fields">'+a.map(([id,c])=>`<button class="select-card ${draft.bfs.includes(id)?'current':''}" ${isBannedBF(c)?'disabled':''} onclick="toggleField('${id}')">${img(id)}<small>${escapeText(titleOf(id))}</small></button>`).join('')+'</div>'+btn(tr('完成','Done'),'closeSheet();preserveBuilder()','gold'))
+ sheet(tr('戰場','Battlefields')+' '+draft.bfs.length+'/3','<div class="builder-select-grid fields">'+a.map(([id,c])=>`<button class="select-card ${draft.bfs.includes(id)?'current':''}" ${isBannedBF(c)?'disabled':''} onclick="toggleField('${id}')">${img(id,portraitFieldArt(id)?'field-portrait':'')}<small>${escapeText(titleOf(id))}</small></button>`).join('')+'</div>'+btn(tr('完成','Done'),'closeSheet();preserveBuilder()','gold'))
 }
 function toggleField(k){
  if(draft.bfs.includes(k))draft.bfs=draft.bfs.filter(x=>x!==k)

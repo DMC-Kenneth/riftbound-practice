@@ -26,7 +26,7 @@ assert(css.includes('.config-row .quantity{position:static'),'rune quantity stay
 assert(css.includes('.config-row .quantity button{min-width:44px;min-height:44px'),'rune quantity buttons are touch sized');
 
 // cache rev
-assert(index.includes('builder.css?rev=runeqty1'),'builder css rev');
-assert(index.includes('builder.js?rev=v20a'),'builder js rev');
+assert(index.includes('builder.css?rev=v20h'),'builder css rev');
+assert(index.includes('builder.js?rev=v20h'),'builder js rev');
 
 console.log('PASS builder grid: default 3-col large, 5-col small toggle persisted');
